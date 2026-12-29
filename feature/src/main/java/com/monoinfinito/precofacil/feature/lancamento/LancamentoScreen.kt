@@ -10,11 +10,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,31 +29,62 @@ import com.monoinfinito.precofacil.core.domain.ProductLine
 import com.monoinfinito.precofacil.core.validation.ProductInput
 import com.monoinfinito.precofacil.core.validation.ValidationResult
 import com.monoinfinito.precofacil.core.validation.Validators
+import com.monoinfinito.precofacil.data.prefs.MarginDefaults
+import com.monoinfinito.precofacil.data.repository.EditableSheetLine
+import kotlin.math.abs
 
 @Composable
 fun LancamentoScreen(
+    activeSheetTitle: String,
     defaultExchangeRate: Double,
-    defaultMarginRate: Double,
-    onSaveLine: (invoiceNumber: String, line: ProductLine, onResult: (String) -> Unit) -> Unit,
+    defaultFirstMarginRate: Double = MarginDefaults.FIRST_MARGIN_DEFAULT,
+    defaultSecondMarginRate: Double = MarginDefaults.SECOND_MARGIN_DEFAULT,
+    editingItem: EditableSheetLine? = null,
+    onCancelEdit: () -> Unit = {},
+    onSaveLine: (
+        invoiceNumber: String,
+        line: ProductLine,
+        firstMarginRate: Double,
+        secondMarginRate: Double,
+        onResult: (String) -> Unit
+    ) -> Unit,
+    onUpdateLine: (
+        updated: EditableSheetLine,
+        onResult: (String) -> Unit
+    ) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    var invoiceNumber by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var quantityText by remember { mutableStateOf("1") }
-    var weightText by remember { mutableStateOf("0") }
-    var unitsText by remember { mutableStateOf("1") }
-    var purchasePriceText by remember { mutableStateOf("0") }
-    var exchangeRateText by remember(defaultExchangeRate) { mutableStateOf(defaultExchangeRate.toString()) }
-    var freightText by remember { mutableStateOf("0") }
-    var marginPercentText by remember(defaultMarginRate) { mutableStateOf((defaultMarginRate * 100.0).toString()) }
-    var feedback by remember { mutableStateOf<String?>(null) }
+    val editKey = editingItem?.id
 
+    var invoiceNumber by remember(editKey) { mutableStateOf(editingItem?.invoiceNumber.orEmpty()) }
+    var description by remember(editKey) { mutableStateOf(editingItem?.line?.description.orEmpty()) }
+    var quantityText by remember(editKey) { mutableStateOf((editingItem?.line?.quantity ?: 1.0).toString()) }
+    var weightText by remember(editKey) { mutableStateOf((editingItem?.line?.weightKg ?: 0.0).toString()) }
+    var unitsText by remember(editKey) { mutableStateOf((editingItem?.line?.units ?: 1).toString()) }
+    var purchasePriceText by remember(editKey) { mutableStateOf((editingItem?.line?.purchasePrice ?: 0.0).toString()) }
+    var exchangeRateText by remember(editKey, defaultExchangeRate) {
+        mutableStateOf((editingItem?.line?.exchangeRate ?: defaultExchangeRate).toString())
+    }
+    var freightText by remember(editKey) { mutableStateOf((editingItem?.line?.freight ?: 0.0).toString()) }
+    var firstMarginPercentText by remember(editKey, defaultFirstMarginRate) {
+        val base = editingItem?.firstMarginRate ?: defaultFirstMarginRate
+        mutableStateOf((base * 100.0).toString())
+    }
+    var selectedSecondMargin by remember(editKey, defaultSecondMarginRate) {
+        val initial = editingItem?.secondMarginRate ?: defaultSecondMarginRate
+        mutableDoubleStateOf(
+            if (MarginDefaults.isAllowedSecondMargin(initial)) initial else MarginDefaults.SECOND_MARGIN_DEFAULT
+        )
+    }
+    var feedback by remember(editKey) { mutableStateOf<String?>(null) }
+
+    val parsedFirstMargin = (firstMarginPercentText.replace(',', '.').toDoubleOrNull() ?: Double.NaN) / 100.0
     val parsedLine = remember(
-        description, quantityText, weightText, unitsText,
-        purchasePriceText, exchangeRateText, freightText, marginPercentText
+        editKey, description, quantityText, weightText, unitsText,
+        purchasePriceText, exchangeRateText, freightText, parsedFirstMargin
     ) {
         ProductLine(
-            id = 0L,
+            id = editingItem?.id ?: 0L,
             description = description.trim(),
             quantity = quantityText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             weightKg = weightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
@@ -58,7 +92,7 @@ fun LancamentoScreen(
             purchasePrice = purchasePriceText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             exchangeRate = exchangeRateText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             freight = freightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
-            marginRate = ((marginPercentText.replace(',', '.').toDoubleOrNull() ?: Double.NaN) / 100.0)
+            marginRate = parsedFirstMargin
         )
     }
 
@@ -86,7 +120,35 @@ fun LancamentoScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Lançamento e Cálculo", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = if (editingItem == null) "Lançamento e Cálculo" else "Editar Linha #${editingItem.id}",
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Text(
+            text = "Folha ativa: $activeSheetTitle",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.secondary
+        )
+
+        if (editingItem != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Modo edição ativo — a linha será atualizada no mesmo ID.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = onCancelEdit) {
+                        Text("Cancelar")
+                    }
+                }
+            }
+        }
 
         OutlinedTextField(
             value = invoiceNumber,
@@ -145,10 +207,24 @@ fun LancamentoScreen(
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
-                value = marginPercentText,
-                onValueChange = { marginPercentText = it },
-                label = { Text("Margem (%)") },
+                value = firstMarginPercentText,
+                onValueChange = { firstMarginPercentText = it },
+                label = { Text("1.ª Margem (%)") },
                 modifier = Modifier.weight(1f)
+            )
+        }
+
+        Text("2.ª Margem (padrão 20% | opcional 25%)", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_DEFAULT) < 1e-6,
+                onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_DEFAULT },
+                label = { Text("20% (Padrão)") }
+            )
+            FilterChip(
+                selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_OPTIONAL) < 1e-6,
+                onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_OPTIONAL },
+                label = { Text("25% (Opcional)") }
             )
         }
 
@@ -158,7 +234,9 @@ fun LancamentoScreen(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Pré-visualização", style = MaterialTheme.typography.titleMedium)
+                    val m1Label = (parsedFirstMargin * 100.0).toInt()
+                    val m2Label = (selectedSecondMargin * 100.0).toInt()
+                    Text("Pré-visualização ($m1Label% / $m2Label%)", style = MaterialTheme.typography.titleMedium)
                     Text("D.T: ${PricingConstants.formatKz(calc.totalCost)} Kz")
                     Text("P.V.G: ${PricingConstants.formatKz(calc.grossSalePrice)} Kz")
                     Text("P.V.R: ${PricingConstants.formatKz(calc.unitSalePrice)} Kz")
@@ -185,15 +263,39 @@ fun LancamentoScreen(
                     feedback = validation.message
                     return@Button
                 }
-                onSaveLine(invoiceNumber, parsedLine) { msg ->
-                    feedback = msg
-                    description = ""
-                    invoiceNumber = ""
+                if (!MarginDefaults.isAllowedSecondMargin(selectedSecondMargin)) {
+                    feedback = "A 2.ª margem deve ser 20% (padrão) ou 25% (opcional)."
+                    return@Button
+                }
+                if (editingItem == null) {
+                    onSaveLine(
+                        invoiceNumber,
+                        parsedLine,
+                        parsedFirstMargin,
+                        selectedSecondMargin
+                    ) { msg ->
+                        feedback = msg
+                        description = ""
+                    }
+                } else {
+                    onUpdateLine(
+                        editingItem.copy(
+                            invoiceNumber = invoiceNumber.trim(),
+                            line = parsedLine,
+                            firstMarginRate = parsedFirstMargin,
+                            secondMarginRate = selectedSecondMargin,
+                            updatedAtEpochMs = System.currentTimeMillis()
+                        )
+                    ) { msg ->
+                        feedback = msg
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Guardar no Armazenamento Local")
+            Text(
+                if (editingItem == null) "Guardar no Armazenamento Local" else "Atualizar Linha"
+            )
         }
 
         feedback?.let {

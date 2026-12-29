@@ -2,17 +2,20 @@
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.monoinfinito.precofacil.core.validation.ValidationResult
 import com.monoinfinito.precofacil.core.validation.Validators
 import com.monoinfinito.precofacil.data.prefs.EntityPreferences
+import com.monoinfinito.precofacil.data.prefs.MarginDefaults
+import kotlin.math.abs
 
 @Composable
 fun EntidadeScreen(
@@ -35,8 +40,11 @@ fun EntidadeScreen(
     var exchangeText by remember(currentPrefs.defaultExchangeRate) {
         mutableStateOf(currentPrefs.defaultExchangeRate.toString())
     }
-    var marginPercentText by remember(currentPrefs.defaultMarginRate) {
-        mutableStateOf((currentPrefs.defaultMarginRate * 100.0).toString())
+    var firstMarginPercentText by remember(currentPrefs.defaultFirstMarginRate) {
+        mutableStateOf((currentPrefs.defaultFirstMarginRate * 100.0).toString())
+    }
+    var secondMarginRate by remember(currentPrefs.defaultSecondMarginRate) {
+        mutableDoubleStateOf(currentPrefs.defaultSecondMarginRate)
     }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
@@ -49,7 +57,7 @@ fun EntidadeScreen(
     ) {
         Text("Identidade da Entidade", style = MaterialTheme.typography.headlineMedium)
         Text(
-            text = "Estes dados alimentam o cabeçalho da Folha de Cálculo (PDF) e os padrões de cálculo.",
+            text = "Estes dados alimentam o cabeçalho do PDF e os padrões de margem (20% / 20% por omissão).",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -85,11 +93,25 @@ fun EntidadeScreen(
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
-            value = marginPercentText,
-            onValueChange = { marginPercentText = it },
-            label = { Text("Margem padrão (%)") },
+            value = firstMarginPercentText,
+            onValueChange = { firstMarginPercentText = it },
+            label = { Text("1.ª Margem padrão (%)") },
             modifier = Modifier.fillMaxWidth()
         )
+
+        Text("2.ª Margem padrão", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = abs(secondMarginRate - MarginDefaults.SECOND_MARGIN_DEFAULT) < 1e-6,
+                onClick = { secondMarginRate = MarginDefaults.SECOND_MARGIN_DEFAULT },
+                label = { Text("20% (Padrão)") }
+            )
+            FilterChip(
+                selected = abs(secondMarginRate - MarginDefaults.SECOND_MARGIN_OPTIONAL) < 1e-6,
+                onClick = { secondMarginRate = MarginDefaults.SECOND_MARGIN_OPTIONAL },
+                label = { Text("25% (Opcional)") }
+            )
+        }
 
         Button(
             onClick = {
@@ -99,13 +121,13 @@ fun EntidadeScreen(
                     return@Button
                 }
                 val rate = exchangeText.replace(',', '.').toDoubleOrNull() ?: 0.0
-                val margin = ((marginPercentText.replace(',', '.').toDoubleOrNull() ?: -1.0) / 100.0)
+                val firstMargin = (firstMarginPercentText.replace(',', '.').toDoubleOrNull() ?: -1.0) / 100.0
                 if (!rate.isFinite() || rate <= 0.0) {
                     statusMessage = "Informe um câmbio padrão finito maior que zero."
                     return@Button
                 }
-                if (!margin.isFinite() || margin < 0.0 || margin >= 1.0) {
-                    statusMessage = "Informe uma margem padrão entre 0% e 99%."
+                if (!firstMargin.isFinite() || firstMargin < 0.0 || firstMargin >= 1.0) {
+                    statusMessage = "Informe uma 1.ª margem padrão entre 0% e 99%."
                     return@Button
                 }
                 val updated = EntityPreferences(
@@ -114,7 +136,8 @@ fun EntidadeScreen(
                     contacts = contacts.trim(),
                     slogan = slogan.trim(),
                     defaultExchangeRate = rate,
-                    defaultMarginRate = margin
+                    defaultFirstMarginRate = firstMargin,
+                    defaultSecondMarginRate = secondMarginRate
                 )
                 onSavePrefs(updated) { msg -> statusMessage = msg }
             },

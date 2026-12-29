@@ -13,6 +13,7 @@ data class ProductLine(
     val exchangeRate: Double,
     val freight: Double,
     val marginRate: Double,
+    val secondMarginRate: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE,
     val dtRate: Double = PricingConstants.DEFAULT_DT_RATE
 )
 
@@ -70,3 +71,4 @@ object PricingEngine {
         )
     }
 }
+

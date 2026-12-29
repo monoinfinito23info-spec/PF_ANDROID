@@ -14,7 +14,8 @@ data class ProductInput(
     val purchasePrice: Double,
     val exchangeRate: Double,
     val freight: Double,
-    val marginRate: Double
+    val marginRate: Double,
+    val secondMarginRate: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE
 )
 
 object Validators {
@@ -57,3 +58,4 @@ object Validators {
         return ValidationResult.Valid
     }
 }
+

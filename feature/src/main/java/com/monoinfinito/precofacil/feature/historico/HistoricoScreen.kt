@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -18,17 +20,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.monoinfinito.precofacil.core.constants.PricingConstants
 import com.monoinfinito.precofacil.core.domain.PricingEngine
-import com.monoinfinito.precofacil.core.domain.ProductLine
+import com.monoinfinito.precofacil.data.db.SheetEntity
+import com.monoinfinito.precofacil.data.repository.EditableSheetLine
 
 @Composable
 fun HistoricoScreen(
-    lines: List<ProductLine>,
+    sheets: List<SheetEntity>,
+    activeSheet: SheetEntity?,
+    items: List<EditableSheetLine>,
     exportStatus: String?,
+    onSelectSheet: (Long) -> Unit,
+    onCloneSheet: (Long) -> Unit,
+    onEditLine: (EditableSheetLine) -> Unit,
     onDeleteLine: (Long) -> Unit,
     onExportPdf: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val summary = PricingEngine.summarize(lines)
+    val summary = PricingEngine.summarize(items.map { it.line })
 
     Column(
         modifier = modifier
@@ -36,24 +44,56 @@ fun HistoricoScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Histórico e Exportação", style = MaterialTheme.typography.headlineMedium)
+        Text("Histórico, Folhas e Exportação", style = MaterialTheme.typography.headlineMedium)
+
+        if (sheets.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(sheets, key = { it.id }) { sheet ->
+                    FilterChip(
+                        selected = activeSheet?.id == sheet.id,
+                        onClick = { onSelectSheet(sheet.id) },
+                        label = { Text(sheet.title) }
+                    )
+                }
+            }
+        }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Mercadorias persistidas: ${lines.size}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = activeSheet?.title ?: "Folha ativa",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                activeSheet?.clonedFromSheetId?.let { originId ->
+                    Text(
+                        text = "Clonada da folha #$originId",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                Text("Mercadorias persistidas: ${items.size}")
                 Text("Total D.T: ${PricingConstants.formatKz(summary.totalCost)} Kz")
                 Text("Total P.V.G: ${PricingConstants.formatKz(summary.totalPvg)} Kz")
             }
         }
 
-        Button(
-            onClick = onExportPdf,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Exportar Folha de Cálculo (.PDF)")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onExportPdf,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Exportar PDF")
+            }
+            OutlinedButton(
+                onClick = { activeSheet?.let { onCloneSheet(it.id) } },
+                enabled = activeSheet != null,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Clonar Folha")
+            }
         }
 
         exportStatus?.let {
@@ -64,9 +104,9 @@ fun HistoricoScreen(
             )
         }
 
-        if (lines.isEmpty()) {
+        if (items.isEmpty()) {
             Text(
-                text = "Sem mercadorias registadas no armazenamento local; a exportação PDF permanece bloqueada.",
+                text = "Sem mercadorias nesta folha; a exportação PDF permanece bloqueada.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -75,24 +115,29 @@ fun HistoricoScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(lines, key = { it.id }) { line ->
-                    val calc = PricingEngine.calculateLine(line)
+                items(items, key = { it.id }) { item ->
+                    val calc = PricingEngine.calculateLine(item.line)
+                    val m1 = (item.firstMarginRate * 100.0).toInt()
+                    val m2 = (item.secondMarginRate * 100.0).toInt()
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(line.description, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "QTD ${line.quantity} | P.V.G ${PricingConstants.formatKz(calc.grossSalePrice)} Kz",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            OutlinedButton(onClick = { onDeleteLine(line.id) }) {
-                                Text("Remover")
+                            Text(item.line.description, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "QTD ${item.line.quantity} | Margens: $m1% / $m2% | P.V.G ${PricingConstants.formatKz(calc.grossSalePrice)} Kz",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onEditLine(item) }) {
+                                    Text("Editar")
+                                }
+                                OutlinedButton(onClick = { onDeleteLine(item.id) }) {
+                                    Text("Remover")
+                                }
                             }
                         }
                     }
