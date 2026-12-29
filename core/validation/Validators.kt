@@ -18,27 +18,33 @@ data class ProductInput(
 )
 
 object Validators {
+    private fun Double.isFiniteNonNegative(): Boolean = isFinite() && this >= 0.0
+    private fun Double.isFinitePositive(): Boolean = isFinite() && this > 0.0
+
     fun validateProduct(input: ProductInput): ValidationResult {
         if (input.description.isBlank()) {
             return ValidationResult.Invalid("Informe a descrição da mercadoria.")
         }
-        if (input.quantity <= 0.0) {
-            return ValidationResult.Invalid("A quantidade (QTD) deve ser maior que zero.")
+        if (!input.quantity.isFinitePositive()) {
+            return ValidationResult.Invalid("A quantidade (QTD) deve ser um número finito maior que zero.")
+        }
+        if (!input.weightKg.isFiniteNonNegative()) {
+            return ValidationResult.Invalid("O peso (KG) deve ser um número finito maior ou igual a zero.")
         }
         if (input.units <= 0) {
             return ValidationResult.Invalid("As unidades (UNID) devem ser maiores que zero.")
         }
-        if (input.purchasePrice < 0.0) {
-            return ValidationResult.Invalid("O preço de compra não pode ser negativo.")
+        if (!input.purchasePrice.isFiniteNonNegative()) {
+            return ValidationResult.Invalid("O preço de compra deve ser um número finito não negativo.")
         }
-        if (input.exchangeRate <= 0.0) {
-            return ValidationResult.Invalid("O câmbio deve ser maior que zero.")
+        if (!input.exchangeRate.isFinitePositive()) {
+            return ValidationResult.Invalid("O câmbio deve ser um número finito maior que zero.")
         }
-        if (input.freight < 0.0) {
-            return ValidationResult.Invalid("O frete não pode ser negativo.")
+        if (!input.freight.isFiniteNonNegative()) {
+            return ValidationResult.Invalid("O frete deve ser um número finito não negativo.")
         }
-        if (input.marginRate < 0.0 || input.marginRate >= 1.0) {
-            return ValidationResult.Invalid("A margem deve estar entre 0% e 99%.")
+        if (!input.marginRate.isFinite() || input.marginRate < 0.0 || input.marginRate >= 1.0) {
+            return ValidationResult.Invalid("A margem deve ser finita e estar entre 0% e 99%.")
         }
         return ValidationResult.Valid
     }

@@ -7,6 +7,7 @@ interface ExportDestination {
 object FileExportHelper {
     fun sanitizeFileName(raw: String): String {
         val cleaned = raw.trim().replace(Regex("""[^A-Za-z0-9._-]"""), "_")
-        return if (cleaned.isBlank()) "folha_calculo.pdf" else cleaned.ensureSuffix(".pdf")
+        val baseName = cleaned.ifBlank { "folha_calculo" }
+        return if (baseName.lowercase().endsWith(".pdf")) baseName else "$baseName.pdf"
     }
 }

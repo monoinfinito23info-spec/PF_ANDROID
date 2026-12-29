@@ -1,0 +1,17 @@
+﻿# Build & IDE
+.gradle/
+build/
+*/build/
+.idea/
+*.iml
+local.properties
+.DS_Store
+Thumbs.db
+
+# Credenciais, chaves e artefactos
+*.keystore
+*.jks
+*.apk
+*.aab
+*.jar
+*.env
