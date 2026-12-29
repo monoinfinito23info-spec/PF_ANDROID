@@ -75,7 +75,7 @@ fun HistoricoScreen(
                     )
                 }
                 Text("Mercadorias persistidas: ${items.size}")
-                Text("Total D.T: ${PricingConstants.formatKz(summary.totalCost)} Kz")
+                Text("Total D.T: ${PricingConstants.formatKz(summary.totalValue)} Kz")
                 Text("Total P.V.G: ${PricingConstants.formatKz(summary.totalPvg)} Kz")
             }
         }
@@ -128,7 +128,7 @@ fun HistoricoScreen(
                         ) {
                             Text(item.line.description, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "QTD ${item.line.quantity} | Margens: $m1% / $m2% | P.V.G ${PricingConstants.formatKz(calc.grossSalePrice)} Kz",
+                                "QTD ${item.line.quantity} | Margens: $m1% / $m2% | P.V.G ${PricingConstants.formatKz(calc.pvg)} Kz",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,3 +146,4 @@ fun HistoricoScreen(
         }
     }
 }
+

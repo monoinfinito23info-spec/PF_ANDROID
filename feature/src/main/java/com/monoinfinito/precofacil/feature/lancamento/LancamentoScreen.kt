@@ -237,9 +237,9 @@ fun LancamentoScreen(
                     val m1Label = (parsedFirstMargin * 100.0).toInt()
                     val m2Label = (selectedSecondMargin * 100.0).toInt()
                     Text("Pré-visualização ($m1Label% / $m2Label%)", style = MaterialTheme.typography.titleMedium)
-                    Text("D.T: ${PricingConstants.formatKz(calc.totalCost)} Kz")
-                    Text("P.V.G: ${PricingConstants.formatKz(calc.grossSalePrice)} Kz")
-                    Text("P.V.R: ${PricingConstants.formatKz(calc.unitSalePrice)} Kz")
+                    Text("D.T: ${PricingConstants.formatKz(calc.totalValue)} Kz")
+                    Text("P.V.G: ${PricingConstants.formatKz(calc.pvg)} Kz")
+                    Text("P.V.R: ${PricingConstants.formatKz(calc.pvr)} Kz")
                 }
             }
         }
@@ -307,3 +307,4 @@ fun LancamentoScreen(
         }
     }
 }
+
