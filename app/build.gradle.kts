@@ -9,6 +9,18 @@ android {
     namespace = "com.monoinfinito.precofacil"
     compileSdk = 35
 
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "src/main/java",
+                "../core",
+                "../data/src/main/java",
+                "../export",
+                "../feature/src/main/java"
+            )
+        }
+    }
+
     defaultConfig {
         applicationId = "com.monoinfinito.precofacil"
         minSdk = 24

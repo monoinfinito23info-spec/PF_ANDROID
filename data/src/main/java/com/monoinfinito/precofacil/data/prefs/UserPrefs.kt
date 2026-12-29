@@ -21,8 +21,20 @@ data class EntityPreferences(
     val contacts: String = "",
     val slogan: String = "Precisão na margem, clareza na folha",
     val defaultExchangeRate: Double = 1.0,
-    val defaultMarginRate: Double = 0.25
+    val defaultFirstMarginRate: Double = PricingConstants.DEFAULT_MARGIN_RATE,
+    val defaultSecondMarginRate: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE
 )
+
+object MarginDefaults {
+    const val FIRST_MARGIN_DEFAULT: Double = PricingConstants.DEFAULT_MARGIN_RATE
+    const val SECOND_MARGIN_DEFAULT: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE
+    const val SECOND_MARGIN_OPTIONAL: Double = PricingConstants.OPTIONAL_SECOND_MARGIN_RATE
+
+    fun isAllowedSecondMargin(rate: Double): Boolean =
+        rate.isFinite() &&
+            (kotlin.math.abs(rate - SECOND_MARGIN_DEFAULT) < 1e-6 ||
+                kotlin.math.abs(rate - SECOND_MARGIN_OPTIONAL) < 1e-6)
+}
 
 class UserPrefs(private val context: Context) {
     private object Keys {
@@ -31,7 +43,8 @@ class UserPrefs(private val context: Context) {
         val CONTACTS = stringPreferencesKey("contacts")
         val SLOGAN = stringPreferencesKey("slogan")
         val DEFAULT_EXCHANGE = doublePreferencesKey("default_exchange_rate")
-        val DEFAULT_MARGIN = doublePreferencesKey("default_margin_rate")
+        val DEFAULT_FIRST_MARGIN = doublePreferencesKey("default_margin_rate")
+        val DEFAULT_SECOND_MARGIN = doublePreferencesKey("default_second_margin_rate")
     }
 
     val preferencesFlow: Flow<EntityPreferences> = context.userPrefsDataStore.data.map { prefs ->
@@ -41,28 +54,30 @@ class UserPrefs(private val context: Context) {
             contacts = prefs[Keys.CONTACTS].orEmpty(),
             slogan = prefs[Keys.SLOGAN] ?: "Precisão na margem, clareza na folha",
             defaultExchangeRate = prefs[Keys.DEFAULT_EXCHANGE] ?: 1.0,
-            defaultMarginRate = prefs[Keys.DEFAULT_MARGIN] ?: 0.25
+            defaultFirstMarginRate = prefs[Keys.DEFAULT_FIRST_MARGIN]
+                ?: PricingConstants.DEFAULT_MARGIN_RATE,
+            defaultSecondMarginRate = prefs[Keys.DEFAULT_SECOND_MARGIN]
+                ?.takeIf(MarginDefaults::isAllowedSecondMargin)
+                ?: PricingConstants.DEFAULT_SECOND_MARGIN_RATE
         )
     }
 
-    suspend fun saveEntityPrefs(
-        entityName: String,
-        nif: String,
-        contacts: String,
-        slogan: String,
-        defaultExchangeRate: Double,
-        defaultMarginRate: Double
-    ) {
+    suspend fun saveEntityPrefs(preferences: EntityPreferences) {
         context.userPrefsDataStore.edit { prefs ->
-            prefs[Keys.ENTITY_NAME] = entityName.trim()
-            prefs[Keys.NIF] = nif.trim()
-            prefs[Keys.CONTACTS] = contacts.trim()
-            prefs[Keys.SLOGAN] = slogan.trim()
-            if (defaultExchangeRate.isFinite() && defaultExchangeRate > 0.0) {
-                prefs[Keys.DEFAULT_EXCHANGE] = defaultExchangeRate
+            prefs[Keys.ENTITY_NAME] = preferences.entityName.trim()
+            prefs[Keys.NIF] = preferences.nif.trim()
+            prefs[Keys.CONTACTS] = preferences.contacts.trim()
+            prefs[Keys.SLOGAN] = preferences.slogan.trim()
+            if (preferences.defaultExchangeRate.isFinite() && preferences.defaultExchangeRate > 0.0) {
+                prefs[Keys.DEFAULT_EXCHANGE] = preferences.defaultExchangeRate
             }
-            if (defaultMarginRate.isFinite() && defaultMarginRate in 0.0..0.99) {
-                prefs[Keys.DEFAULT_MARGIN] = defaultMarginRate
+            if (preferences.defaultFirstMarginRate.isFinite() &&
+                preferences.defaultFirstMarginRate in 0.0..0.99
+            ) {
+                prefs[Keys.DEFAULT_FIRST_MARGIN] = preferences.defaultFirstMarginRate
+            }
+            if (MarginDefaults.isAllowedSecondMargin(preferences.defaultSecondMarginRate)) {
+                prefs[Keys.DEFAULT_SECOND_MARGIN] = preferences.defaultSecondMarginRate
             }
         }
     }

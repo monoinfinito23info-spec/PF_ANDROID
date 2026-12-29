@@ -1,32 +1,106 @@
 ﻿package com.monoinfinito.precofacil.navigation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.monoinfinito.precofacil.data.prefs.EntityPreferences
+import com.monoinfinito.precofacil.data.prefs.UserPrefs
+import com.monoinfinito.precofacil.data.repository.EditableSheetLine
+import com.monoinfinito.precofacil.data.repository.PrecoFacilRepository
+import com.monoinfinito.precofacil.export.pdf.ExportBuildResult
+import com.monoinfinito.precofacil.export.pdf.FolhaPdfGenerator
+import com.monoinfinito.precofacil.export.saf.FileExportHelper
+import com.monoinfinito.precofacil.feature.entidade.EntidadeScreen
+import com.monoinfinito.precofacil.feature.historico.HistoricoScreen
+import com.monoinfinito.precofacil.feature.lancamento.LancamentoScreen
+import com.monoinfinito.precofacil.feature.legislacao.LegislacaoScreen
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppNavHost(
     brandTitle: String,
     brandSlogan: String,
+    repository: PrecoFacilRepository,
+    userPrefs: UserPrefs,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val preferencesFlow = remember(userPrefs) { userPrefs.preferencesFlow }
+    val sheetsFlow = remember(repository) { repository.observeSheets() }
+    val preferences by preferencesFlow.collectAsState(
+        initial = EntityPreferences()
+    )
+    val sheets by sheetsFlow.collectAsState(initial = emptyList())
+    var activeSheetId by rememberSaveable { mutableLongStateOf(0L) }
+    var editingItem by remember { mutableStateOf<EditableSheetLine?>(null) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+    var pendingPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val activeSheet = sheets.firstOrNull { it.id == activeSheetId }
+    val linesFlow: Flow<List<EditableSheetLine>> = remember(repository, activeSheetId) {
+        if (activeSheetId > 0L) repository.observeSheetLines(activeSheetId)
+        else flowOf(emptyList())
+    }
+    val items by linesFlow.collectAsState(initial = emptyList())
+
+    val pdfDestination = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri == null) {
+            pendingPdfBytes = null
+            exportStatus = "Exportação PDF cancelada."
+        } else {
+            savePendingPdf(context, uri, pendingPdfBytes) { message ->
+                pendingPdfBytes = null
+                exportStatus = message
+            }
+        }
+    }
+
+    LaunchedEffect(repository) {
+        try {
+            activeSheetId = repository.ensureDefaultSheet()
+        } catch (error: SQLiteException) {
+            exportStatus = "Não foi possível abrir o armazenamento local: ${error.message}"
+        }
+    }
+    LaunchedEffect(sheets, activeSheetId) {
+        if (sheets.isNotEmpty() && sheets.none { it.id == activeSheetId }) {
+            activeSheetId = sheets.first().id
+            editingItem = null
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppRoute.LANCAMENTO.route
 
@@ -63,37 +137,172 @@ fun AppNavHost(
             startDestination = AppRoute.LANCAMENTO.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            AppRoute.entries.forEach { destination ->
-                composable(destination.route) {
-                    RoutePlaceholder(
-                        title = "$brandTitle — ${destination.label}",
-                        subtitle = brandSlogan
-                    )
-                }
+            composable(AppRoute.LANCAMENTO.route) {
+                LancamentoScreen(
+                    activeSheetTitle = activeSheet?.title ?: brandTitle,
+                    defaultExchangeRate = preferences.defaultExchangeRate,
+                    defaultFirstMarginRate = preferences.defaultFirstMarginRate,
+                    defaultSecondMarginRate = preferences.defaultSecondMarginRate,
+                    editingItem = editingItem,
+                    onCancelEdit = { editingItem = null },
+                    onSaveLine = { invoice, line, firstMargin, secondMargin, onResult ->
+                        if (activeSheetId <= 0L) {
+                            onResult("Não existe uma folha ativa para guardar a mercadoria.")
+                        } else {
+                            scope.launch {
+                                try {
+                                    repository.addLine(
+                                        sheetId = activeSheetId,
+                                        line = line,
+                                        invoiceNumber = invoice,
+                                        firstMarginRate = firstMargin,
+                                        secondMarginRate = secondMargin
+                                    )
+                                    onResult("Mercadoria guardada na folha ativa.")
+                                } catch (error: SQLiteException) {
+                                    onResult("Não foi possível guardar a mercadoria: ${error.message}")
+                                }
+                            }
+                        }
+                    },
+                    onUpdateLine = { item, onResult ->
+                        if (activeSheetId <= 0L) {
+                            onResult("Não existe uma folha ativa para atualizar a mercadoria.")
+                        } else {
+                            scope.launch {
+                                try {
+                                    repository.updateLine(activeSheetId, item)
+                                    editingItem = null
+                                    onResult("Mercadoria atualizada.")
+                                } catch (error: IllegalArgumentException) {
+                                    onResult(error.message ?: "A mercadoria já não pertence à folha ativa.")
+                                } catch (error: SQLiteException) {
+                                    onResult("Não foi possível atualizar a mercadoria: ${error.message}")
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+            composable(AppRoute.ENTIDADE.route) {
+                EntidadeScreen(
+                    currentPrefs = preferences,
+                    onSavePrefs = { updated, onResult ->
+                        scope.launch {
+                            try {
+                                userPrefs.saveEntityPrefs(updated)
+                                onResult("Preferências guardadas.")
+                            } catch (error: IOException) {
+                                onResult("Não foi possível guardar as preferências: ${error.message}")
+                            }
+                        }
+                    }
+                )
+            }
+            composable(AppRoute.HISTORICO.route) {
+                HistoricoScreen(
+                    sheets = sheets,
+                    activeSheet = activeSheet,
+                    items = items,
+                    exportStatus = exportStatus,
+                    onSelectSheet = { sheetId ->
+                        activeSheetId = sheetId
+                        editingItem = null
+                        exportStatus = null
+                    },
+                    onCloneSheet = { sourceId ->
+                        scope.launch {
+                            try {
+                                activeSheetId = repository.cloneSheet(sourceId)
+                                editingItem = null
+                                exportStatus = "Folha clonada com mercadorias independentes."
+                            } catch (error: IllegalArgumentException) {
+                                exportStatus = error.message ?: "A folha de origem não existe."
+                            } catch (error: SQLiteException) {
+                                exportStatus = "Não foi possível clonar a folha: ${error.message}"
+                            }
+                        }
+                    },
+                    onEditLine = { item ->
+                        editingItem = item
+                        navController.navigate(AppRoute.LANCAMENTO.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onDeleteLine = { id ->
+                        if (activeSheetId > 0L) {
+                            scope.launch {
+                                try {
+                                    repository.deleteLine(activeSheetId, id)
+                                    exportStatus = "Mercadoria removida da folha ativa."
+                                } catch (error: SQLiteException) {
+                                    exportStatus = "Não foi possível remover a mercadoria: ${error.message}"
+                                }
+                            }
+                        }
+                    },
+                    onExportPdf = {
+                        val sheet = activeSheet
+                        if (sheet == null) {
+                            exportStatus = "Selecione uma folha antes de exportar."
+                        } else {
+                            scope.launch {
+                                try {
+                                    when (
+                                        val result = FolhaPdfGenerator.buildFromRepository(
+                                            repository = repository,
+                                            activeSheetId = sheet.id,
+                                            title = sheet.title,
+                                            entityName = preferences.entityName,
+                                            nif = preferences.nif,
+                                            contacts = preferences.contacts
+                                        )
+                                    ) {
+                                        is ExportBuildResult.Error -> exportStatus = result.reason
+                                        is ExportBuildResult.Ready -> {
+                                            pendingPdfBytes =
+                                                FolhaPdfGenerator.renderPdfBytes(result.payload)
+                                            exportStatus = "Escolha onde guardar o PDF."
+                                            pdfDestination.launch(
+                                                FileExportHelper.sanitizeFileName(sheet.title)
+                                            )
+                                        }
+                                    }
+                                } catch (error: SQLiteException) {
+                                    exportStatus = "Não foi possível ler a folha ativa: ${error.message}"
+                                } catch (error: IOException) {
+                                    exportStatus = "Não foi possível preparar o PDF: ${error.message}"
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+            composable(AppRoute.LEGISLACAO.route) {
+                LegislacaoScreen()
             }
         }
     }
 }
 
-@Composable
-private fun RoutePlaceholder(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(text = title, style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary
-        )
-        HorizontalDivider()
-        Text(
-            text = "Módulo preparado para receber a vista Compose ligada ao repositório.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun savePendingPdf(
+    context: Context,
+    uri: Uri,
+    bytes: ByteArray?,
+    onComplete: (String) -> Unit
+) {
+    if (bytes == null) {
+        onComplete("Não há conteúdo PDF preparado para guardar.")
+        return
+    }
+    try {
+        val output = context.contentResolver.openOutputStream(uri)
+            ?: throw IOException("O destino SAF não abriu um fluxo de escrita.")
+        output.use { it.write(bytes) }
+        onComplete("PDF guardado com sucesso.")
+    } catch (error: IOException) {
+        onComplete("Falha ao guardar o PDF: ${error.message}")
+    } catch (error: SecurityException) {
+        onComplete("Sem permissão para guardar o PDF: ${error.message}")
     }
 }

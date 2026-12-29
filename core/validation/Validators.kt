@@ -1,5 +1,7 @@
 ﻿package com.monoinfinito.precofacil.core.validation
 
+import com.monoinfinito.precofacil.core.constants.PricingConstants
+
 sealed class ValidationResult {
     data object Valid : ValidationResult()
     data class Invalid(val message: String) : ValidationResult()
