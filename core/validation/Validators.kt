@@ -47,6 +47,11 @@ object Validators {
         if (!input.marginRate.isFinite() || input.marginRate < 0.0 || input.marginRate >= 1.0) {
             return ValidationResult.Invalid("A margem deve ser finita e estar entre 0% e 99%.")
         }
+        val diff20 = kotlin.math.abs(input.secondMarginRate - PricingConstants.DEFAULT_SECOND_MARGIN_RATE)
+        val diff25 = kotlin.math.abs(input.secondMarginRate - PricingConstants.OPTIONAL_SECOND_MARGIN_RATE)
+        if (!input.secondMarginRate.isFinite() || (diff20 >= 1e-6 && diff25 >= 1e-6)) {
+            return ValidationResult.Invalid("A 2.ª margem deve ser 20% ou 25%.")
+        }
         return ValidationResult.Valid
     }
 
@@ -58,4 +63,5 @@ object Validators {
         return ValidationResult.Valid
     }
 }
+
 
