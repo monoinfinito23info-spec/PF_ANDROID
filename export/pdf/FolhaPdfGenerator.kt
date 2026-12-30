@@ -1,14 +1,22 @@
 ﻿package com.monoinfinito.precofacil.export.pdf
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import com.monoinfinito.precofacil.core.constants.PricingConstants
 import com.monoinfinito.precofacil.core.domain.PricingEngine
 import com.monoinfinito.precofacil.core.domain.ProductLine
 import com.monoinfinito.precofacil.core.domain.SheetSummary
 import com.monoinfinito.precofacil.data.repository.PrecoFacilRepository
+import com.monoinfinito.precofacil.R
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlin.math.min
 
 data class FolhaPdfPayload(
     val sheetId: Long,
@@ -26,6 +34,10 @@ sealed class ExportBuildResult {
 }
 
 object FolhaPdfGenerator {
+    private const val PAGE_WIDTH = 842
+    private const val PAGE_HEIGHT = 595
+    private const val BODY_ROWS_PER_PAGE = 26
+
     suspend fun buildFromRepository(
         repository: PrecoFacilRepository,
         activeSheetId: Long = 0L,
@@ -65,7 +77,7 @@ object FolhaPdfGenerator {
     }
 
     @Throws(IOException::class)
-    fun renderPdfBytes(payload: FolhaPdfPayload): ByteArray {
+    fun renderPdfBytes(context: Context, payload: FolhaPdfPayload): ByteArray {
         val rows = buildList {
             addAll(prepareSummaryText(payload).lineSequence().toList())
             add("")
@@ -79,19 +91,27 @@ object FolhaPdfGenerator {
                 )
             }
         }
+        val emblem = BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.emblema_cabecalho_angola
+        ) ?: throw IOException("Não foi possível carregar o emblema do cabeçalho.")
         val document = PdfDocument()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
         val output = ByteArrayOutputStream()
 
         try {
-            rows.chunked(38).forEachIndexed { index, pageRows ->
+            rows.chunked(BODY_ROWS_PER_PAGE).forEachIndexed { index, pageRows ->
                 val page = document.startPage(
-                    PdfDocument.PageInfo.Builder(595, 842, index + 1).create()
+                    PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, index + 1).create()
                 )
-                var y = 48f
+                drawInstitutionalHeader(page.canvas, emblem)
+                var y = 143f
                 pageRows.forEach { row ->
-                    page.canvas.drawText(row.take(100), 40f, y, paint)
-                    y += 19f
+                    page.canvas.drawText(row.take(130), 40f, y, paint)
+                    y += 15f
                 }
                 document.finishPage(page)
             }
@@ -99,6 +119,58 @@ object FolhaPdfGenerator {
             return output.toByteArray()
         } finally {
             document.close()
+            emblem.recycle()
         }
+    }
+
+    private fun drawInstitutionalHeader(canvas: Canvas, emblem: Bitmap) {
+        val maxEmblemWidth = 56f
+        val maxEmblemHeight = 42f
+        val scale = min(
+            maxEmblemWidth / emblem.width,
+            maxEmblemHeight / emblem.height
+        )
+        val emblemWidth = emblem.width * scale
+        val emblemHeight = emblem.height * scale
+        val centerX = PAGE_WIDTH / 2f
+        val emblemRect = RectF(
+            centerX - emblemWidth / 2f,
+            8f,
+            centerX + emblemWidth / 2f,
+            8f + emblemHeight
+        )
+        canvas.drawBitmap(emblem, null, emblemRect, Paint(Paint.FILTER_BITMAP_FLAG))
+
+        drawCenteredHeaderText(canvas, "REPUBLICA DE ANGOLA", 64f, 10f)
+        drawCenteredHeaderText(canvas, "GOVERNO PROVINCIAL DA LUNDA-NORTE", 77f, 9f)
+        drawCenteredHeaderText(
+            canvas,
+            "GABINETE PROVINCIAL PARA O DESENVOLVIMENTO ECONÓMICO INTEGRADO",
+            90f,
+            8f
+        )
+
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
+        }
+        canvas.drawLine(40f, 101f, PAGE_WIDTH - 40f, 101f, dividerPaint)
+        drawCenteredHeaderText(canvas, "FOLHA DE CÁLCULO DE PREÇOS", 119f, 11f)
+    }
+
+    private fun drawCenteredHeaderText(
+        canvas: Canvas,
+        text: String,
+        baselineY: Float,
+        textSize: Float
+    ) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            this.textSize = textSize
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        canvas.drawText(text, PAGE_WIDTH / 2f, baselineY, paint)
     }
 }

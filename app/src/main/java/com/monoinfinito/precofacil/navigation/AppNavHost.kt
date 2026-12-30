@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -135,7 +136,14 @@ fun AppNavHost(
                                 style = MaterialTheme.typography.labelLarge
                             )
                         },
-                        label = { Text(destination.label) }
+                        label = {
+                            Text(
+                                text = destination.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
                 }
             }
@@ -271,7 +279,7 @@ fun AppNavHost(
                                         is ExportBuildResult.Error -> exportStatus = result.reason
                                         is ExportBuildResult.Ready -> {
                                             pendingPdfBytes =
-                                                FolhaPdfGenerator.renderPdfBytes(result.payload)
+                                                FolhaPdfGenerator.renderPdfBytes(context, result.payload)
                                             exportStatus = "Escolha onde guardar o PDF."
                                             pdfDestination.launch(
                                                 PdfFileNameBuilder.build(

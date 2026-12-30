@@ -18,6 +18,10 @@ android {
                 "../export",
                 "../feature/src/main/java"
             )
+            res.srcDirs(
+                "src/main/res",
+                "../export/src/main/res"
+            )
         }
     }
 
