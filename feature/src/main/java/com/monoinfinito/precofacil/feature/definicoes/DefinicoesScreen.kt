@@ -50,6 +50,8 @@ data class DefinicoesUiState(
     val margemPadrao2: String = "20",
     val prefixoPdf: String = "folha_preco_facil",
     val incluirAssinaturas: Boolean = true,
+    val temaApp: String = "SOFT_LIGHT",
+    val contrasteSuave: Boolean = true,
     val versaoApp: String = "1.0.0"
 )
 
@@ -70,6 +72,8 @@ fun DefinicoesScreen(
     var margem2 by remember(initialState) { mutableStateOf(initialState.margemPadrao2) }
     var prefixoPdf by remember(initialState) { mutableStateOf(initialState.prefixoPdf) }
     var incluirAssinaturas by remember(initialState) { mutableStateOf(initialState.incluirAssinaturas) }
+    var temaApp by remember(initialState) { mutableStateOf(initialState.temaApp.ifBlank { "SOFT_LIGHT" }) }
+    var contrasteSuave by remember(initialState) { mutableStateOf(initialState.contrasteSuave) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -123,6 +127,33 @@ fun DefinicoesScreen(
                 Text("Incluir espaco para assinaturas")
                 Switch(checked = incluirAssinaturas, onCheckedChange = { incluirAssinaturas = it })
             }
+            HorizontalDivider()
+            SectionTitle("Tema e Saude Ocular")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "SYSTEM" to "Sistema",
+                    "SOFT_LIGHT" to "Claro Suave",
+                    "SOFT_DARK" to "Escuro Grafite",
+                    "NIGHT_AMBER" to "Noturno"
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = temaApp == key,
+                        onClick = { temaApp = key },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Reduzir brilho e contraste agressivo")
+                Switch(
+                    checked = contrasteSuave,
+                    onCheckedChange = { contrasteSuave = it }
+                )
+            }
 
             HorizontalDivider()
             SectionTitle("Dados e Aplicacao")
@@ -153,7 +184,9 @@ fun DefinicoesScreen(
                             margemPadrao1 = margem1.ifBlank { "25" },
                             margemPadrao2 = m2Sanitized,
                             prefixoPdf = prefixoPdf.ifBlank { "folha_preco_facil" },
-                            incluirAssinaturas = incluirAssinaturas
+                            incluirAssinaturas = incluirAssinaturas,
+                            temaApp = temaApp,
+                            contrasteSuave = contrasteSuave
                         )
                     )
                     scope.launch { snackbarHostState.showSnackbar("Definicoes guardadas.") }
@@ -168,3 +201,4 @@ fun DefinicoesScreen(
 private fun SectionTitle(text: String) {
     Text(text = text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
 }
+
