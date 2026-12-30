@@ -100,6 +100,7 @@ fun DefinicoesScreen(
     var contrasteSuave by remember(initialState) { mutableStateOf(initialState.contrasteSuave) }
     var activationKeyInput by remember { mutableStateOf("") }
     var activationFeedback by remember { mutableStateOf<String?>(null) }
+    val canEnterLicenseKey = true
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -200,6 +201,7 @@ fun DefinicoesScreen(
             DeviceActivationCard(
                 state = activationState,
                 activationKey = activationKeyInput,
+                canEnterLicenseKey = canEnterLicenseKey,
                 onActivationKeyChange = { activationKeyInput = it },
                 onCopyRequestCode = {
                     clipboardManager.setText(AnnotatedString(activationState.requestCode))
@@ -310,6 +312,7 @@ fun DefinicoesScreen(
 private fun DeviceActivationCard(
     state: DeviceActivationUiState,
     activationKey: String,
+    canEnterLicenseKey: Boolean,
     onActivationKeyChange: (String) -> Unit,
     onCopyRequestCode: () -> Unit,
     onShareRequestCode: () -> Unit,
@@ -381,17 +384,24 @@ private fun DeviceActivationCard(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            if (!state.verificationKeyConfigured) {
+                Text(
+                    text = "PF_LICENSE_PUBLIC_KEY não está configurada neste build. Pode inserir a chave, mas a ativação só será possível com um build configurado pela empresa.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             OutlinedTextField(
                 value = activationKey,
                 onValueChange = onActivationKeyChange,
                 label = { Text("Chave de Ativação") },
                 placeholder = { Text("Cole ou digite a chave fornecida pela empresa") },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = canEnterLicenseKey,
+                readOnly = false,
+                singleLine = false,
                 minLines = 2,
-                maxLines = 4,
-                enabled = state.storageAvailable &&
-                    state.verificationKeyConfigured &&
-                    state.status != DeviceActivationStatus.ACTIVE
+                maxLines = 4
             )
             Button(
                 onClick = onActivate,
@@ -402,7 +412,7 @@ private fun DeviceActivationCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "Ativar Licença",
+                    "Ativar licença",
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis

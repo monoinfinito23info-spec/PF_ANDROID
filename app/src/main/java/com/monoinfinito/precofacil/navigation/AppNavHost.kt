@@ -74,7 +74,7 @@ fun AppNavHost(
         initial = EntityPreferences()
     )
     val licenseCheckResult = deviceLicenseSnapshot.licenseCheckResult
-    val canWrite = licenseCheckResult is LicenseCheckResult.Allowed
+    val canEditPricing = licenseCheckResult is LicenseCheckResult.Allowed
     val readOnlyReason = (licenseCheckResult as? LicenseCheckResult.ReadOnly)?.reason
     val sheets by sheetsFlow.collectAsState(initial = emptyList())
     var activeSheetId by rememberSaveable { mutableLongStateOf(0L) }
@@ -174,7 +174,7 @@ fun AppNavHost(
                     editingItem = editingItem,
                     onCancelEdit = { editingItem = null },
                     onSaveLine = { invoice, line, firstMargin, secondMargin, onResult ->
-                        if (!canWrite) {
+                        if (!canEditPricing) {
                             onResult(readOnlyReason ?: "A licença não permite guardar alterações.")
                         } else if (activeSheetId <= 0L) {
                             onResult("Não existe uma folha ativa para guardar a mercadoria.")
@@ -196,7 +196,7 @@ fun AppNavHost(
                         }
                     },
                     onUpdateLine = { item, onResult ->
-                        if (!canWrite) {
+                        if (!canEditPricing) {
                             onResult(readOnlyReason ?: "A licença não permite atualizar alterações.")
                         } else if (activeSheetId <= 0L) {
                             onResult("Não existe uma folha ativa para atualizar a mercadoria.")
@@ -221,7 +221,7 @@ fun AppNavHost(
                     currentPrefs = preferences,
                     licenseCheckResult = licenseCheckResult,
                     onSavePrefs = { updated, onResult ->
-                        if (!canWrite) {
+                        if (!canEditPricing) {
                             onResult(readOnlyReason ?: "A licença não permite guardar dados da entidade.")
                         } else {
                             scope.launch {
@@ -248,7 +248,7 @@ fun AppNavHost(
                         exportStatus = null
                     },
                     onCloneSheet = { sourceId ->
-                        if (!canWrite) {
+                        if (!canEditPricing) {
                             exportStatus = readOnlyReason ?: "A licença não permite clonar folhas."
                         } else {
                             scope.launch {
@@ -271,7 +271,7 @@ fun AppNavHost(
                         }
                     },
                     onDeleteLine = { id ->
-                        if (!canWrite) {
+                        if (!canEditPricing) {
                             exportStatus = readOnlyReason ?: "A licença não permite remover mercadorias."
                         } else if (activeSheetId > 0L) {
                             scope.launch {
