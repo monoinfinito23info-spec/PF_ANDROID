@@ -75,7 +75,7 @@ fun HistoricoScreen(
                     )
                 }
                 Text("Mercadorias persistidas: ${items.size}")
-                Text("Total D.T: ${PricingConstants.formatKz(summary.totalValue)} Kz")
+                Text("Total D.T: ${PricingConstants.formatKz(summary.totalDt)} Kz")
                 Text("Total P.V.G: ${PricingConstants.formatKz(summary.totalPvg)} Kz")
             }
         }
@@ -146,4 +146,5 @@ fun HistoricoScreen(
         }
     }
 }
+
 
