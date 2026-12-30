@@ -33,14 +33,16 @@ import com.monoinfinito.precofacil.data.prefs.EntityPreferences
 import com.monoinfinito.precofacil.data.prefs.UserPrefs
 import com.monoinfinito.precofacil.data.repository.EditableSheetLine
 import com.monoinfinito.precofacil.data.repository.PrecoFacilRepository
+import com.monoinfinito.precofacil.core.licensing.LicenseValidator
 import com.monoinfinito.precofacil.export.pdf.ExportBuildResult
 import com.monoinfinito.precofacil.export.pdf.FolhaPdfGenerator
-import com.monoinfinito.precofacil.export.saf.FileExportHelper
+import com.monoinfinito.precofacil.export.pdf.PdfFileNameBuilder
 import com.monoinfinito.precofacil.feature.entidade.EntidadeScreen
+import com.monoinfinito.precofacil.feature.definicoes.DefinicoesScreen
+import com.monoinfinito.precofacil.feature.definicoes.DefinicoesUiState
 import com.monoinfinito.precofacil.feature.historico.HistoricoScreen
 import com.monoinfinito.precofacil.feature.lancamento.LancamentoScreen
 import com.monoinfinito.precofacil.feature.legislacao.LegislacaoScreen
-import com.monoinfinito.precofacil.feature.definicoes.DefinicoesScreen
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -62,6 +64,12 @@ fun AppNavHost(
     val preferences by preferencesFlow.collectAsState(
         initial = EntityPreferences()
     )
+    val licenseCheckResult = remember {
+        LicenseValidator.evaluate(
+            payload = null,
+            nowEpochMs = System.currentTimeMillis()
+        )
+    }
     val sheets by sheetsFlow.collectAsState(initial = emptyList())
     var activeSheetId by rememberSaveable { mutableLongStateOf(0L) }
     var editingItem by remember { mutableStateOf<EditableSheetLine?>(null) }
@@ -142,6 +150,7 @@ fun AppNavHost(
                 LancamentoScreen(
                     activeSheetTitle = activeSheet?.title ?: brandTitle,
                     defaultExchangeRate = preferences.defaultExchangeRate,
+                    licenseCheckResult = licenseCheckResult,
                     defaultFirstMarginRate = preferences.defaultFirstMarginRate,
                     defaultSecondMarginRate = preferences.defaultSecondMarginRate,
                     editingItem = editingItem,
@@ -265,7 +274,10 @@ fun AppNavHost(
                                                 FolhaPdfGenerator.renderPdfBytes(result.payload)
                                             exportStatus = "Escolha onde guardar o PDF."
                                             pdfDestination.launch(
-                                                FileExportHelper.sanitizeFileName(sheet.title)
+                                                PdfFileNameBuilder.build(
+                                                    prefixo = preferences.pdfFileNamePrefix,
+                                                    nomeEntidade = preferences.entityName
+                                                )
                                             )
                                         }
                                     }
@@ -282,10 +294,34 @@ fun AppNavHost(
             composable(AppRoute.LEGISLACAO.route) {
                 LegislacaoScreen()
             }
-            composable("definicoes") {
+            composable(AppRoute.DEFINICOES.route) {
                 DefinicoesScreen(
+                    initialState = DefinicoesUiState(
+                        nomeEntidade = preferences.entityName,
+                        nif = preferences.nif,
+                        telefone = preferences.contacts,
+                        margemPadrao1 = (preferences.defaultFirstMarginRate * 100.0).toInt().toString(),
+                        margemPadrao2 = (preferences.defaultSecondMarginRate * 100.0).toInt().toString(),
+                        prefixoPdf = preferences.pdfFileNamePrefix,
+                        temaApp = preferences.themeModeKey,
+                        contrasteSuave = preferences.contrasteSuave
+                    ),
+                    licenseCheckResult = licenseCheckResult,
                     onBack = { navController.popBackStack() },
-                    onSave = { /* ligar ao UserPrefs / ViewModel */ }
+                    onSave = { updated, onResult ->
+                        scope.launch {
+                            try {
+                                userPrefs.saveAppSettings(
+                                    themeModeKey = updated.temaApp,
+                                    contrasteSuave = updated.contrasteSuave,
+                                    pdfFileNamePrefix = updated.prefixoPdf
+                                )
+                                onResult("Preferências de tema e exportação guardadas.")
+                            } catch (error: IOException) {
+                                onResult("Não foi possível guardar as preferências: ${error.message}")
+                            }
+                        }
+                    }
                 )
             }
         }

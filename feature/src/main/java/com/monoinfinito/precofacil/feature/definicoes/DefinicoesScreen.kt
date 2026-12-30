@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.monoinfinito.precofacil.core.licensing.LicenseCheckResult
+import com.monoinfinito.precofacil.core.licensing.LicenseStatus
 import kotlinx.coroutines.launch
 
 data class DefinicoesUiState(
@@ -59,8 +61,9 @@ data class DefinicoesUiState(
 @Composable
 fun DefinicoesScreen(
     initialState: DefinicoesUiState = DefinicoesUiState(),
+    licenseCheckResult: LicenseCheckResult,
     onBack: () -> Unit,
-    onSave: (DefinicoesUiState) -> Unit,
+    onSave: (DefinicoesUiState, (String) -> Unit) -> Unit,
     onClearOldSheets: () -> Unit = {}
 ) {
     var nomeEntidade by remember(initialState) { mutableStateOf(initialState.nomeEntidade) }
@@ -157,6 +160,7 @@ fun DefinicoesScreen(
 
             HorizontalDivider()
             SectionTitle("Dados e Aplicacao")
+            LicenseStatusCard(licenseCheckResult)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Versao: ${initialState.versaoApp}", style = MaterialTheme.typography.bodyMedium)
@@ -188,11 +192,52 @@ fun DefinicoesScreen(
                             temaApp = temaApp,
                             contrasteSuave = contrasteSuave
                         )
-                    )
-                    scope.launch { snackbarHostState.showSnackbar("Definicoes guardadas.") }
+                    ) { message ->
+                        scope.launch { snackbarHostState.showSnackbar(message) }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Guardar definicoes") }
+        }
+    }
+}
+
+@Composable
+private fun LicenseStatusCard(result: LicenseCheckResult) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Licença do utilizador", style = MaterialTheme.typography.titleMedium)
+            when (result) {
+                is LicenseCheckResult.Allowed -> {
+                    Text(
+                        "Estado: ${result.payload.status}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text("Entidade: ${result.payload.entityName}")
+                    Text("Utilizador: ${result.payload.assignedUserId} | Perfil: ${result.payload.role}")
+                    Text("Validade até: ${result.payload.validUntilEpochMs}")
+                    result.warning?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
+                }
+                is LicenseCheckResult.ReadOnly -> {
+                    val statusLabel = when (result.status) {
+                        LicenseStatus.ACTIVE -> "Ativa"
+                        LicenseStatus.GRACE_PERIOD -> "Período de graça"
+                        LicenseStatus.EXPIRED -> "Expirada"
+                        LicenseStatus.SUSPENDED -> "Suspensa"
+                        LicenseStatus.REVOKED -> "Revogada"
+                        LicenseStatus.UNLICENSED -> "Sem licença"
+                    }
+                    Text("Estado: $statusLabel", style = MaterialTheme.typography.bodyMedium)
+                    result.payload?.let { payload ->
+                        Text("Entidade: ${payload.entityName}")
+                        Text("Utilizador: ${payload.assignedUserId} | Perfil: ${payload.role}")
+                    }
+                    Text(result.reason, color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.monoinfinito.precofacil.core.constants.PricingConstants
 import com.monoinfinito.precofacil.core.domain.PricingEngine
 import com.monoinfinito.precofacil.core.domain.ProductLine
+import com.monoinfinito.precofacil.core.licensing.LicenseCheckResult
 import com.monoinfinito.precofacil.core.validation.ProductInput
 import com.monoinfinito.precofacil.core.validation.ValidationResult
 import com.monoinfinito.precofacil.core.validation.Validators
@@ -37,6 +38,7 @@ import kotlin.math.abs
 fun LancamentoScreen(
     activeSheetTitle: String,
     defaultExchangeRate: Double,
+    licenseCheckResult: LicenseCheckResult,
     defaultFirstMarginRate: Double = MarginDefaults.FIRST_MARGIN_DEFAULT,
     defaultSecondMarginRate: Double = MarginDefaults.SECOND_MARGIN_DEFAULT,
     editingItem: EditableSheetLine? = null,
@@ -55,6 +57,8 @@ fun LancamentoScreen(
     modifier: Modifier = Modifier
 ) {
     val editKey = editingItem?.id
+    val canWrite = licenseCheckResult is LicenseCheckResult.Allowed
+    val readOnlyMessage = (licenseCheckResult as? LicenseCheckResult.ReadOnly)?.reason
 
     var invoiceNumber by remember(editKey) { mutableStateOf(editingItem?.invoiceNumber.orEmpty()) }
     var description by remember(editKey) { mutableStateOf(editingItem?.line?.description.orEmpty()) }
@@ -80,11 +84,12 @@ fun LancamentoScreen(
 
     val parsedFirstMargin = (firstMarginPercentText.replace(',', '.').toDoubleOrNull() ?: Double.NaN) / 100.0
     val parsedLine = remember(
-        editKey, description, quantityText, weightText, unitsText,
-        purchasePriceText, exchangeRateText, freightText, parsedFirstMargin
+        editKey, invoiceNumber, description, quantityText, weightText, unitsText,
+        purchasePriceText, exchangeRateText, freightText, parsedFirstMargin, selectedSecondMargin
     ) {
         ProductLine(
             id = editingItem?.id ?: 0L,
+            invoiceNumber = invoiceNumber.trim(),
             description = description.trim(),
             quantity = quantityText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             weightKg = weightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
@@ -92,7 +97,8 @@ fun LancamentoScreen(
             purchasePrice = purchasePriceText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             exchangeRate = exchangeRateText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             freight = freightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
-            marginRate = parsedFirstMargin
+            marginRate = parsedFirstMargin,
+            secondMarginRate = selectedSecondMargin
         )
     }
 
@@ -107,7 +113,8 @@ fun LancamentoScreen(
                 purchasePrice = parsedLine.purchasePrice,
                 exchangeRate = parsedLine.exchangeRate,
                 freight = parsedLine.freight,
-                marginRate = parsedLine.marginRate
+                marginRate = parsedLine.marginRate,
+                secondMarginRate = selectedSecondMargin
             )
         )
         if (valid is ValidationResult.Valid) PricingEngine.calculateLine(parsedLine) else null
@@ -120,6 +127,17 @@ fun LancamentoScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (!canWrite) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = readOnlyMessage
+                            ?: "A licença não permite alterações nesta sessão.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
         Text(
             text = if (editingItem == null) "Lançamento e Cálculo" else "Editar Linha #${editingItem.id}",
             style = MaterialTheme.typography.headlineMedium
@@ -154,13 +172,15 @@ fun LancamentoScreen(
             value = invoiceNumber,
             onValueChange = { invoiceNumber = it },
             label = { Text("Nº Fatura / Documento") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
             label = { Text("Descrição da mercadoria") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -168,19 +188,22 @@ fun LancamentoScreen(
                 value = quantityText,
                 onValueChange = { quantityText = it },
                 label = { Text("QTD") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
             OutlinedTextField(
                 value = weightText,
                 onValueChange = { weightText = it },
                 label = { Text("Peso (KG)") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
             OutlinedTextField(
                 value = unitsText,
                 onValueChange = { unitsText = it },
                 label = { Text("UNID") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
         }
 
@@ -189,13 +212,15 @@ fun LancamentoScreen(
                 value = purchasePriceText,
                 onValueChange = { purchasePriceText = it },
                 label = { Text("Preço Compra") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
             OutlinedTextField(
                 value = exchangeRateText,
                 onValueChange = { exchangeRateText = it },
                 label = { Text("Câmbio") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
         }
 
@@ -204,13 +229,15 @@ fun LancamentoScreen(
                 value = freightText,
                 onValueChange = { freightText = it },
                 label = { Text("Frete") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
             OutlinedTextField(
                 value = firstMarginPercentText,
                 onValueChange = { firstMarginPercentText = it },
                 label = { Text("1.ª Margem (%)") },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = canWrite
             )
         }
 
@@ -219,11 +246,13 @@ fun LancamentoScreen(
             FilterChip(
                 selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_DEFAULT) < 1e-6,
                 onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_DEFAULT },
+                enabled = canWrite,
                 label = { Text("20% (Padrão)") }
             )
             FilterChip(
                 selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_OPTIONAL) < 1e-6,
                 onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_OPTIONAL },
+                enabled = canWrite,
                 label = { Text("25% (Opcional)") }
             )
         }
@@ -256,9 +285,15 @@ fun LancamentoScreen(
                         purchasePrice = parsedLine.purchasePrice,
                         exchangeRate = parsedLine.exchangeRate,
                         freight = parsedLine.freight,
-                        marginRate = parsedLine.marginRate
+                        marginRate = parsedLine.marginRate,
+                        secondMarginRate = selectedSecondMargin
                     )
                 )
+                if (!canWrite) {
+                    feedback = readOnlyMessage
+                        ?: "A licença não permite guardar alterações."
+                    return@Button
+                }
                 if (validation is ValidationResult.Invalid) {
                     feedback = validation.message
                     return@Button
@@ -291,6 +326,7 @@ fun LancamentoScreen(
                     }
                 }
             },
+            enabled = canWrite,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(

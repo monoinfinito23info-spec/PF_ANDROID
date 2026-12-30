@@ -3,6 +3,7 @@
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,7 +23,10 @@ data class EntityPreferences(
     val slogan: String = "Precisão na margem, clareza na folha",
     val defaultExchangeRate: Double = 1.0,
     val defaultFirstMarginRate: Double = PricingConstants.DEFAULT_MARGIN_RATE,
-    val defaultSecondMarginRate: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE
+    val defaultSecondMarginRate: Double = PricingConstants.DEFAULT_SECOND_MARGIN_RATE,
+    val themeModeKey: String = "SOFT_LIGHT",
+    val contrasteSuave: Boolean = true,
+    val pdfFileNamePrefix: String = "folha_preco_facil"
 )
 
 object MarginDefaults {
@@ -45,6 +49,9 @@ class UserPrefs(private val context: Context) {
         val DEFAULT_EXCHANGE = doublePreferencesKey("default_exchange_rate")
         val DEFAULT_FIRST_MARGIN = doublePreferencesKey("default_margin_rate")
         val DEFAULT_SECOND_MARGIN = doublePreferencesKey("default_second_margin_rate")
+        val THEME_MODE = stringPreferencesKey("theme_mode_key")
+        val SOFT_CONTRAST = booleanPreferencesKey("soft_contrast")
+        val PDF_FILE_NAME_PREFIX = stringPreferencesKey("pdf_file_name_prefix")
     }
 
     val preferencesFlow: Flow<EntityPreferences> = context.userPrefsDataStore.data.map { prefs ->
@@ -58,8 +65,32 @@ class UserPrefs(private val context: Context) {
                 ?: PricingConstants.DEFAULT_MARGIN_RATE,
             defaultSecondMarginRate = prefs[Keys.DEFAULT_SECOND_MARGIN]
                 ?.takeIf(MarginDefaults::isAllowedSecondMargin)
-                ?: PricingConstants.DEFAULT_SECOND_MARGIN_RATE
+                ?: PricingConstants.DEFAULT_SECOND_MARGIN_RATE,
+            themeModeKey = prefs[Keys.THEME_MODE]?.takeIf {
+                it in setOf("SYSTEM", "SOFT_LIGHT", "SOFT_DARK", "NIGHT_AMBER")
+            } ?: "SOFT_LIGHT",
+            contrasteSuave = prefs[Keys.SOFT_CONTRAST] ?: true,
+            pdfFileNamePrefix = prefs[Keys.PDF_FILE_NAME_PREFIX]
+                ?.trim()
+                ?.takeIf(String::isNotEmpty)
+                ?: "folha_preco_facil"
         )
+    }
+
+    suspend fun saveAppSettings(
+        themeModeKey: String,
+        contrasteSuave: Boolean,
+        pdfFileNamePrefix: String
+    ) {
+        val validTheme = themeModeKey.takeIf {
+            it in setOf("SYSTEM", "SOFT_LIGHT", "SOFT_DARK", "NIGHT_AMBER")
+        } ?: "SOFT_LIGHT"
+        val validPrefix = pdfFileNamePrefix.trim().ifBlank { "folha_preco_facil" }
+        context.userPrefsDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = validTheme
+            prefs[Keys.SOFT_CONTRAST] = contrasteSuave
+            prefs[Keys.PDF_FILE_NAME_PREFIX] = validPrefix
+        }
     }
 
     suspend fun saveEntityPrefs(preferences: EntityPreferences) {
