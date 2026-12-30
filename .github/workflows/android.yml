@@ -15,19 +15,27 @@ jobs:
           cache: gradle
       - uses: gradle/actions/setup-gradle@v4
       - name: Generate Gradle Wrapper if missing
+        env:
+          PF_LICENSE_PUBLIC_KEY: ${{ secrets.PF_LICENSE_PUBLIC_KEY || '' }}
         run: |
           if [ ! -f ./gradlew ]; then
-            gradle wrapper --gradle-version 8.9 --distribution-type bin
+            gradle --no-daemon --max-workers=2 wrapper --gradle-version 8.9 --distribution-type bin
           fi
           chmod +x ./gradlew
       - name: Test licensing core
-        run: ./gradlew :core:licensing:test
+        env:
+          PF_LICENSE_PUBLIC_KEY: ${{ secrets.PF_LICENSE_PUBLIC_KEY || '' }}
+        run: ./gradlew --no-daemon --max-workers=2 :core:licensing:test
       - name: Test license generator and signature parity
-        run: ./gradlew -p tools/license-generator test
+        run: ./gradlew --no-daemon --max-workers=2 -p tools/license-generator test
       - name: Compile and test Android app
-        run: ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest
+        env:
+          PF_LICENSE_PUBLIC_KEY: ${{ secrets.PF_LICENSE_PUBLIC_KEY || '' }}
+        run: ./gradlew --no-daemon --max-workers=2 :app:compileDebugKotlin :app:testDebugUnitTest
       - name: Assemble Debug APK
-        run: ./gradlew :app:assembleDebug
+        env:
+          PF_LICENSE_PUBLIC_KEY: ${{ secrets.PF_LICENSE_PUBLIC_KEY || '' }}
+        run: ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: preco-facil-debug-apk
