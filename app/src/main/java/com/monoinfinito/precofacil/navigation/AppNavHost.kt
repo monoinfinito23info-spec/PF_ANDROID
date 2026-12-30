@@ -40,6 +40,7 @@ import com.monoinfinito.precofacil.feature.entidade.EntidadeScreen
 import com.monoinfinito.precofacil.feature.historico.HistoricoScreen
 import com.monoinfinito.precofacil.feature.lancamento.LancamentoScreen
 import com.monoinfinito.precofacil.feature.legislacao.LegislacaoScreen
+import com.monoinfinito.precofacil.feature.definicoes.DefinicoesScreen
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -281,6 +282,12 @@ fun AppNavHost(
             composable(AppRoute.LEGISLACAO.route) {
                 LegislacaoScreen()
             }
+            composable("definicoes") {
+                DefinicoesScreen(
+                    onBack = { navController.popBackStack() },
+                    onSave = { /* ligar ao UserPrefs / ViewModel */ }
+                )
+            }
         }
     }
 }
@@ -306,3 +313,4 @@ private fun savePendingPdf(
         onComplete("Sem permissão para guardar o PDF: ${error.message}")
     }
 }
+
