@@ -24,7 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -34,7 +37,7 @@ import com.monoinfinito.precofacil.data.prefs.EntityPreferences
 import com.monoinfinito.precofacil.data.prefs.UserPrefs
 import com.monoinfinito.precofacil.data.repository.EditableSheetLine
 import com.monoinfinito.precofacil.data.repository.PrecoFacilRepository
-import com.monoinfinito.precofacil.core.licensing.LicenseValidator
+import com.monoinfinito.precofacil.core.licensing.LicenseCheckResult
 import com.monoinfinito.precofacil.export.pdf.ExportBuildResult
 import com.monoinfinito.precofacil.export.pdf.FolhaPdfGenerator
 import com.monoinfinito.precofacil.export.pdf.PdfFileNameBuilder
@@ -44,6 +47,7 @@ import com.monoinfinito.precofacil.feature.definicoes.DefinicoesUiState
 import com.monoinfinito.precofacil.feature.historico.HistoricoScreen
 import com.monoinfinito.precofacil.feature.lancamento.LancamentoScreen
 import com.monoinfinito.precofacil.feature.legislacao.LegislacaoScreen
+import com.monoinfinito.precofacil.licensing.AndroidDeviceActivationManager
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -60,17 +64,18 @@ fun AppNavHost(
     val navController = rememberNavController()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val activationManager = remember(context) { AndroidDeviceActivationManager(context) }
+    var deviceLicenseSnapshot by remember(activationManager) {
+        mutableStateOf(activationManager.snapshot())
+    }
     val preferencesFlow = remember(userPrefs) { userPrefs.preferencesFlow }
     val sheetsFlow = remember(repository) { repository.observeSheets() }
     val preferences by preferencesFlow.collectAsState(
         initial = EntityPreferences()
     )
-    val licenseCheckResult = remember {
-        LicenseValidator.evaluate(
-            payload = null,
-            nowEpochMs = System.currentTimeMillis()
-        )
-    }
+    val licenseCheckResult = deviceLicenseSnapshot.licenseCheckResult
+    val canWrite = licenseCheckResult is LicenseCheckResult.Allowed
+    val readOnlyReason = (licenseCheckResult as? LicenseCheckResult.ReadOnly)?.reason
     val sheets by sheetsFlow.collectAsState(initial = emptyList())
     var activeSheetId by rememberSaveable { mutableLongStateOf(0L) }
     var editingItem by remember { mutableStateOf<EditableSheetLine?>(null) }
@@ -139,9 +144,14 @@ fun AppNavHost(
                         label = {
                             Text(
                                 text = destination.label,
+                                modifier = Modifier.padding(horizontal = 1.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp
+                                ),
                                 maxLines = 1,
                                 softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
                             )
                         }
                     )
@@ -164,7 +174,9 @@ fun AppNavHost(
                     editingItem = editingItem,
                     onCancelEdit = { editingItem = null },
                     onSaveLine = { invoice, line, firstMargin, secondMargin, onResult ->
-                        if (activeSheetId <= 0L) {
+                        if (!canWrite) {
+                            onResult(readOnlyReason ?: "A licença não permite guardar alterações.")
+                        } else if (activeSheetId <= 0L) {
                             onResult("Não existe uma folha ativa para guardar a mercadoria.")
                         } else {
                             scope.launch {
@@ -184,7 +196,9 @@ fun AppNavHost(
                         }
                     },
                     onUpdateLine = { item, onResult ->
-                        if (activeSheetId <= 0L) {
+                        if (!canWrite) {
+                            onResult(readOnlyReason ?: "A licença não permite atualizar alterações.")
+                        } else if (activeSheetId <= 0L) {
                             onResult("Não existe uma folha ativa para atualizar a mercadoria.")
                         } else {
                             scope.launch {
@@ -205,13 +219,18 @@ fun AppNavHost(
             composable(AppRoute.ENTIDADE.route) {
                 EntidadeScreen(
                     currentPrefs = preferences,
+                    licenseCheckResult = licenseCheckResult,
                     onSavePrefs = { updated, onResult ->
-                        scope.launch {
-                            try {
-                                userPrefs.saveEntityPrefs(updated)
-                                onResult("Preferências guardadas.")
-                            } catch (error: IOException) {
-                                onResult("Não foi possível guardar as preferências: ${error.message}")
+                        if (!canWrite) {
+                            onResult(readOnlyReason ?: "A licença não permite guardar dados da entidade.")
+                        } else {
+                            scope.launch {
+                                try {
+                                    userPrefs.saveEntityPrefs(updated)
+                                    onResult("Preferências guardadas.")
+                                } catch (error: IOException) {
+                                    onResult("Não foi possível guardar as preferências: ${error.message}")
+                                }
                             }
                         }
                     }
@@ -229,15 +248,19 @@ fun AppNavHost(
                         exportStatus = null
                     },
                     onCloneSheet = { sourceId ->
-                        scope.launch {
-                            try {
-                                activeSheetId = repository.cloneSheet(sourceId)
-                                editingItem = null
-                                exportStatus = "Folha clonada com mercadorias independentes."
-                            } catch (error: IllegalArgumentException) {
-                                exportStatus = error.message ?: "A folha de origem não existe."
-                            } catch (error: SQLiteException) {
-                                exportStatus = "Não foi possível clonar a folha: ${error.message}"
+                        if (!canWrite) {
+                            exportStatus = readOnlyReason ?: "A licença não permite clonar folhas."
+                        } else {
+                            scope.launch {
+                                try {
+                                    activeSheetId = repository.cloneSheet(sourceId)
+                                    editingItem = null
+                                    exportStatus = "Folha clonada com mercadorias independentes."
+                                } catch (error: IllegalArgumentException) {
+                                    exportStatus = error.message ?: "A folha de origem não existe."
+                                } catch (error: SQLiteException) {
+                                    exportStatus = "Não foi possível clonar a folha: ${error.message}"
+                                }
                             }
                         }
                     },
@@ -248,7 +271,9 @@ fun AppNavHost(
                         }
                     },
                     onDeleteLine = { id ->
-                        if (activeSheetId > 0L) {
+                        if (!canWrite) {
+                            exportStatus = readOnlyReason ?: "A licença não permite remover mercadorias."
+                        } else if (activeSheetId > 0L) {
                             scope.launch {
                                 try {
                                     repository.deleteLine(activeSheetId, id)
@@ -296,7 +321,8 @@ fun AppNavHost(
                                 }
                             }
                         }
-                    }
+                    },
+                    licenseCheckResult = licenseCheckResult
                 )
             }
             composable(AppRoute.LEGISLACAO.route) {
@@ -315,6 +341,12 @@ fun AppNavHost(
                         contrasteSuave = preferences.contrasteSuave
                     ),
                     licenseCheckResult = licenseCheckResult,
+                    activationState = deviceLicenseSnapshot.activation,
+                    onActivateLicense = { activationKey ->
+                        activationManager.activate(activationKey).also {
+                            deviceLicenseSnapshot = activationManager.snapshot()
+                        }
+                    },
                     onBack = { navController.popBackStack() },
                     onSave = { updated, onResult ->
                         scope.launch {

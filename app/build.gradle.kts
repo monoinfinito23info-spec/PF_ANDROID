@@ -5,6 +5,19 @@
     id("com.google.devtools.ksp")
 }
 
+val licensePublicKey = providers.gradleProperty("PF_LICENSE_PUBLIC_KEY")
+    .orElse(providers.environmentVariable("PF_LICENSE_PUBLIC_KEY"))
+    .orElse("")
+    .get()
+require(licensePublicKey.matches(Regex("[A-Za-z0-9+/=]*"))) {
+    "PF_LICENSE_PUBLIC_KEY must be Base64 encoded."
+}
+if (licensePublicKey.isBlank()) {
+    logger.warn(
+        "PF_LICENSE_PUBLIC_KEY is empty; license activation is disabled and the app will remain ReadOnly."
+    )
+}
+
 android {
     namespace = "com.monoinfinito.precofacil"
     compileSdk = 35
@@ -13,7 +26,9 @@ android {
         getByName("main") {
             java.srcDirs(
                 "src/main/java",
-                "../core",
+                "../core/constants",
+                "../core/domain",
+                "../core/validation",
                 "../data/src/main/java",
                 "../export",
                 "../feature/src/main/java"
@@ -31,10 +46,12 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "PF_LICENSE_PUBLIC_KEY", "\"$licensePublicKey\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -50,6 +67,7 @@ android {
 dependencies {
     val roomVersion = "2.6.1"
 
+    implementation(project(":core:licensing"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
@@ -64,4 +82,5 @@ dependencies {
     ksp("androidx.room:room-compiler:$roomVersion")
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 }

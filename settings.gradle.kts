@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PrecoFacilAndroid"
-include(":app")
+include(":app", ":core:licensing")

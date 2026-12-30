@@ -20,6 +20,39 @@ enum class LicenseMode {
     ONLINE_LEASE
 }
 
+enum class DeviceActivationStatus {
+    ACTIVE,
+    READ_ONLY_UNLICENSED,
+    READ_ONLY_DEVICE_MISMATCH
+}
+
+data class DeviceActivationRecord(
+    val requestCode: String,
+    val activationKey: String,
+    val activatedAtEpochMs: Long,
+    val deviceHash: String,
+    val status: DeviceActivationStatus
+)
+
+data class DeviceActivationUiState(
+    val requestCode: String,
+    val status: DeviceActivationStatus,
+    val activatedAtEpochMs: Long? = null,
+    val message: String? = null,
+    val storageAvailable: Boolean = true,
+    val verificationKeyConfigured: Boolean = true
+)
+
+enum class ActivationAttemptResult {
+    ACTIVATED,
+    INVALID_KEY,
+    DEVICE_MISMATCH,
+    STORAGE_UNAVAILABLE,
+    VERIFIER_UNAVAILABLE,
+    CLOCK_ROLLBACK,
+    ALREADY_ACTIVE
+}
+
 data class LicensePayload(
     val licenseId: String,
     val entityId: String,

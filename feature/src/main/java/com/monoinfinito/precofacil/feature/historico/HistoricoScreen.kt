@@ -17,9 +17,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.monoinfinito.precofacil.core.constants.PricingConstants
 import com.monoinfinito.precofacil.core.domain.PricingEngine
+import com.monoinfinito.precofacil.core.licensing.LicenseCheckResult
+import com.monoinfinito.precofacil.core.licensing.LicenseStatus
 import com.monoinfinito.precofacil.data.db.SheetEntity
 import com.monoinfinito.precofacil.data.repository.EditableSheetLine
 
@@ -34,9 +37,15 @@ fun HistoricoScreen(
     onEditLine: (EditableSheetLine) -> Unit,
     onDeleteLine: (Long) -> Unit,
     onExportPdf: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    licenseCheckResult: LicenseCheckResult = LicenseCheckResult.ReadOnly(
+        status = LicenseStatus.UNLICENSED,
+        reason = "Este dispositivo não está ativado."
+    )
 ) {
     val summary = PricingEngine.summarize(items.map { it.line })
+    val canWrite = licenseCheckResult is LicenseCheckResult.Allowed
+    val readOnlyReason = (licenseCheckResult as? LicenseCheckResult.ReadOnly)?.reason
 
     Column(
         modifier = modifier
@@ -45,6 +54,13 @@ fun HistoricoScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Histórico, Folhas e Exportação", style = MaterialTheme.typography.headlineMedium)
+        if (!canWrite) {
+            Text(
+                text = "ReadOnly: ${readOnlyReason ?: "consulta e exportação permanecem disponíveis."}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         if (sheets.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,14 +101,24 @@ fun HistoricoScreen(
                 onClick = onExportPdf,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Exportar PDF")
+                Text(
+                    "Exportar PDF",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             OutlinedButton(
                 onClick = { activeSheet?.let { onCloneSheet(it.id) } },
-                enabled = activeSheet != null,
+                enabled = activeSheet != null && canWrite,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Clonar Folha")
+                Text(
+                    "Clonar Folha",
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -132,11 +158,27 @@ fun HistoricoScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { onEditLine(item) }) {
-                                    Text("Editar")
+                                OutlinedButton(
+                                    onClick = { onEditLine(item) },
+                                    enabled = canWrite
+                                ) {
+                                    Text(
+                                        "Editar",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                OutlinedButton(onClick = { onDeleteLine(item.id) }) {
-                                    Text("Remover")
+                                OutlinedButton(
+                                    onClick = { onDeleteLine(item.id) },
+                                    enabled = canWrite
+                                ) {
+                                    Text(
+                                        "Remover",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

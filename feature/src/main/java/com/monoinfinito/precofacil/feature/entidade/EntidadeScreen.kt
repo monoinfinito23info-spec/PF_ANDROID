@@ -20,7 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.monoinfinito.precofacil.core.licensing.LicenseCheckResult
+import com.monoinfinito.precofacil.core.licensing.LicenseStatus
 import com.monoinfinito.precofacil.core.validation.ValidationResult
 import com.monoinfinito.precofacil.core.validation.Validators
 import com.monoinfinito.precofacil.data.prefs.EntityPreferences
@@ -31,8 +35,14 @@ import kotlin.math.abs
 fun EntidadeScreen(
     currentPrefs: EntityPreferences,
     onSavePrefs: (EntityPreferences, (String) -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    licenseCheckResult: LicenseCheckResult = LicenseCheckResult.ReadOnly(
+        status = LicenseStatus.UNLICENSED,
+        reason = "Este dispositivo não está ativado."
+    )
 ) {
+    val canWrite = licenseCheckResult is LicenseCheckResult.Allowed
+    val readOnlyReason = (licenseCheckResult as? LicenseCheckResult.ReadOnly)?.reason
     var entityName by remember(currentPrefs.entityName) { mutableStateOf(currentPrefs.entityName) }
     var nif by remember(currentPrefs.nif) { mutableStateOf(currentPrefs.nif) }
     var contacts by remember(currentPrefs.contacts) { mutableStateOf(currentPrefs.contacts) }
@@ -56,6 +66,13 @@ fun EntidadeScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Identidade da Entidade", style = MaterialTheme.typography.headlineMedium)
+        if (!canWrite) {
+            Text(
+                text = "ReadOnly: ${readOnlyReason ?: "não é possível guardar dados comerciais."}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         Text(
             text = "Estes dados alimentam o cabeçalho do PDF e os padrões de margem (20% / 20% por omissão).",
             style = MaterialTheme.typography.bodyMedium,
@@ -66,37 +83,43 @@ fun EntidadeScreen(
             value = entityName,
             onValueChange = { entityName = it },
             label = { Text("Nome da empresa / entidade") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = nif,
             onValueChange = { nif = it },
             label = { Text("NIF") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = contacts,
             onValueChange = { contacts = it },
             label = { Text("Contactos / Morada") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = slogan,
             onValueChange = { slogan = it },
             label = { Text("Slogan / Subtítulo") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = exchangeText,
             onValueChange = { exchangeText = it },
             label = { Text("Câmbio padrão") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
         OutlinedTextField(
             value = firstMarginPercentText,
             onValueChange = { firstMarginPercentText = it },
             label = { Text("1.ª Margem padrão (%)") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = canWrite
         )
 
         Text("2.ª Margem padrão", style = MaterialTheme.typography.titleMedium)
@@ -104,12 +127,30 @@ fun EntidadeScreen(
             FilterChip(
                 selected = abs(secondMarginRate - MarginDefaults.SECOND_MARGIN_DEFAULT) < 1e-6,
                 onClick = { secondMarginRate = MarginDefaults.SECOND_MARGIN_DEFAULT },
-                label = { Text("20% (Padrão)") }
+                enabled = canWrite,
+                label = {
+                    Text(
+                        "20% (Padrão)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 12.sp
+                    )
+                }
             )
             FilterChip(
                 selected = abs(secondMarginRate - MarginDefaults.SECOND_MARGIN_OPTIONAL) < 1e-6,
                 onClick = { secondMarginRate = MarginDefaults.SECOND_MARGIN_OPTIONAL },
-                label = { Text("25% (Opcional)") }
+                enabled = canWrite,
+                label = {
+                    Text(
+                        "25% (Opcional)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 12.sp
+                    )
+                }
             )
         }
 
@@ -141,9 +182,15 @@ fun EntidadeScreen(
                 )
                 onSavePrefs(updated) { msg -> statusMessage = msg }
             },
+            enabled = canWrite,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Guardar Preferências")
+            Text(
+                "Guardar Preferências",
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 
         statusMessage?.let {

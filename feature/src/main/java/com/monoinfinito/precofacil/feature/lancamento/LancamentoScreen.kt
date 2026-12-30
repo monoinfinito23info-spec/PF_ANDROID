@@ -22,7 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.monoinfinito.precofacil.core.constants.PricingConstants
 import com.monoinfinito.precofacil.core.domain.PricingEngine
 import com.monoinfinito.precofacil.core.domain.ProductLine
@@ -247,13 +249,29 @@ fun LancamentoScreen(
                 selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_DEFAULT) < 1e-6,
                 onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_DEFAULT },
                 enabled = canWrite,
-                label = { Text("20% (Padrão)") }
+                label = {
+                    Text(
+                        "20% (Padrão)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 12.sp
+                    )
+                }
             )
             FilterChip(
                 selected = abs(selectedSecondMargin - MarginDefaults.SECOND_MARGIN_OPTIONAL) < 1e-6,
                 onClick = { selectedSecondMargin = MarginDefaults.SECOND_MARGIN_OPTIONAL },
                 enabled = canWrite,
-                label = { Text("25% (Opcional)") }
+                label = {
+                    Text(
+                        "25% (Opcional)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 12.sp
+                    )
+                }
             )
         }
 
@@ -330,7 +348,10 @@ fun LancamentoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                if (editingItem == null) "Guardar no Armazenamento Local" else "Atualizar Linha"
+                if (editingItem == null) "Guardar no Armazenamento Local" else "Atualizar Linha",
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
