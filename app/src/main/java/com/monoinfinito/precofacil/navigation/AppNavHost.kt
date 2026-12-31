@@ -144,8 +144,8 @@ fun AppNavHost(
                         icon = {
                             val navIcon = when (destination) {
                                 AppRoute.LANCAMENTO -> Icons.Outlined.Add
-                                AppRoute.ENTIDADE -> Icons.Outlined.Store
-                                AppRoute.HISTORICO -> Icons.Outlined.Schedule
+                                AppRoute.ENTIDADE -> Icons.Outlined.Info
+                                AppRoute.HISTORICO -> Icons.Outlined.Settings
                                 AppRoute.LEGISLACAO -> Icons.Outlined.Info
                                 AppRoute.DEFINICOES -> Icons.Outlined.Settings
                             }
