@@ -11,7 +11,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -135,14 +143,26 @@ fun AppNavHost(
                                 restoreState = true
                             }
                         },
+                        alwaysShowLabel = true,
                         icon = {
-                            Text(
-                                text = destination.label.take(2).uppercase(),
-                                style = MaterialTheme.typography.labelLarge
+                            val navIcon = when (destination) {
+                                AppRoute.LANCAMENTO -> Icons.Outlined.Add
+                                AppRoute.ENTIDADE -> Icons.Outlined.Business
+                                AppRoute.HISTORICO -> Icons.Outlined.History
+                                AppRoute.LEGISLACAO -> Icons.Outlined.Info
+                                AppRoute.DEFINICOES -> Icons.Outlined.Settings
+                            }
+                            Icon(
+                                imageVector = navIcon,
+                                contentDescription = destination.label
                             )
                         },
                         label = {
                             Text(
+                                text = destination.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 text = destination.label,
                                 modifier = Modifier.padding(horizontal = 1.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -389,4 +409,6 @@ private fun savePendingPdf(
         onComplete("Sem permissão para guardar o PDF: ${error.message}")
     }
 }
+
+
 
