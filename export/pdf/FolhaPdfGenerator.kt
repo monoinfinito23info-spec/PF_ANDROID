@@ -1,4 +1,4 @@
-﻿package com.monoinfinito.precofacil.export.pdf
+package com.monoinfinito.precofacil.export.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -81,7 +81,7 @@ object FolhaPdfGenerator {
 
     fun prepareSummaryText(payload: FolhaPdfPayload): String {
         val calcLines = payload.lines.map(PricingEngine::calculateLine)
-        val totalPvgColumn = calcLines.sumOf { it.pvg }
+        val totalPvgColumn = calcLines.sumOf { it.totalValue }
         return buildString {
             appendLine("${payload.title} — ${payload.entityName} (NIF: ${payload.nif})")
             if (payload.contacts.isNotBlank()) appendLine("Contactos: ${payload.contacts}")
@@ -177,11 +177,11 @@ object FolhaPdfGenerator {
                         if (line.weightKg > 0.0) formatQty(line.weightKg) else "-",
                         line.units.toString(),
                         formatNum(calc.purchaseTotal),
-                        formatNum(calc.dtAmount),
+                        formatNum(PricingEngine.chargesForLine(line)),
                         formatNum(calc.generalCosts),
                         formatPct(line.marginRate * 100.0),
                         formatNum(calc.marginAmount),
-                        formatNum(calc.pvg),
+                        formatNum(calc.totalValue),
                         formatNum(calc.pvr)
                     )
 
@@ -208,9 +208,9 @@ object FolhaPdfGenerator {
 
                 if (pageIndex == pages.lastIndex) {
                     val sumCompra = calculatedLines.sumOf { it.purchaseTotal }
-                    val sumEncargos = calculatedLines.sumOf { it.dtAmount }
+                    val sumEncargos = calculatedLines.sumOf { PricingEngine.chargesForLine(it.line) }
                     val sumLucros = calculatedLines.sumOf { it.marginAmount }
-                    val sumPvg = calculatedLines.sumOf { it.pvg }
+                    val sumPvg = calculatedLines.sumOf { it.totalValue }
 
                     val totalRect = RectF(MARGIN_X, y + 4f, PAGE_WIDTH - MARGIN_X, y + 22f)
                     canvas.drawRect(totalRect, headerFillPaint)
