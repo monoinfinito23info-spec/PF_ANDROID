@@ -1,4 +1,4 @@
-﻿package com.monoinfinito.precofacil.navigation
+package com.monoinfinito.precofacil.navigation
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -163,14 +162,10 @@ fun AppNavHost(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                text = destination.label,
                                 modifier = Modifier.padding(horizontal = 1.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp
                                 ),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )
                         }
