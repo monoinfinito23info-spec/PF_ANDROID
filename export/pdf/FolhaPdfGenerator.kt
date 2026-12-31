@@ -174,7 +174,7 @@ object FolhaPdfGenerator {
                         line.invoiceNumber.ifBlank { "-" },
                         line.description,
                         formatQty(line.quantity),
-                        if (line.weightKg > 0.0) formatQty(line.weightKg) else "-",
+                        "",
                         line.units.toString(),
                         formatNum(calc.purchaseTotal),
                         formatNum(PricingEngine.chargesForLine(line)),
