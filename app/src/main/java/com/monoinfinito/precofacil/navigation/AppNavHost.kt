@@ -12,10 +12,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -146,8 +144,8 @@ fun AppNavHost(
                         icon = {
                             val navIcon = when (destination) {
                                 AppRoute.LANCAMENTO -> Icons.Outlined.Add
-                                AppRoute.ENTIDADE -> Icons.Outlined.Business
-                                AppRoute.HISTORICO -> Icons.Outlined.History
+                                AppRoute.ENTIDADE -> Icons.Outlined.Store
+                                AppRoute.HISTORICO -> Icons.Outlined.Schedule
                                 AppRoute.LEGISLACAO -> Icons.Outlined.Info
                                 AppRoute.DEFINICOES -> Icons.Outlined.Settings
                             }
