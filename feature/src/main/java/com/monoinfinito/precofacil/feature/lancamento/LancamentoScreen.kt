@@ -65,13 +65,13 @@ fun LancamentoScreen(
     var invoiceNumber by remember(editKey) { mutableStateOf(editingItem?.invoiceNumber.orEmpty()) }
     var description by remember(editKey) { mutableStateOf(editingItem?.line?.description.orEmpty()) }
     var quantityText by remember(editKey) { mutableStateOf((editingItem?.line?.quantity ?: 1.0).toString()) }
-    var weightText by remember(editKey) { mutableStateOf((editingItem?.line?.weightKg ?: 0.0).toString()) }
+    var weightText by remember(editKey) { mutableStateOf("0") }
     var unitsText by remember(editKey) { mutableStateOf((editingItem?.line?.units ?: 1).toString()) }
     var purchasePriceText by remember(editKey) { mutableStateOf((editingItem?.line?.purchasePrice ?: 0.0).toString()) }
     var exchangeRateText by remember(editKey, defaultExchangeRate) {
         mutableStateOf((editingItem?.line?.exchangeRate ?: defaultExchangeRate).toString())
     }
-    var freightText by remember(editKey) { mutableStateOf((editingItem?.line?.freight ?: 0.0).toString()) }
+    var freightText by remember(editKey) { mutableStateOf("0,00") }
     var firstMarginPercentText by remember(editKey, defaultFirstMarginRate) {
         val base = editingItem?.firstMarginRate ?: defaultFirstMarginRate
         mutableStateOf((base * 100.0).toString())
@@ -94,11 +94,11 @@ fun LancamentoScreen(
             invoiceNumber = invoiceNumber.trim(),
             description = description.trim(),
             quantity = quantityText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
-            weightKg = weightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+            weightKg = 0.0,
             units = unitsText.toIntOrNull() ?: 0,
             purchasePrice = purchasePriceText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
             exchangeRate = exchangeRateText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
-            freight = freightText.replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+            freight = 0.0,
             marginRate = parsedFirstMargin,
             secondMarginRate = selectedSecondMargin
         )
@@ -198,7 +198,8 @@ fun LancamentoScreen(
                 onValueChange = { weightText = it },
                 label = { Text("Peso (KG)") },
                 modifier = Modifier.weight(1f),
-                enabled = canWrite
+                enabled = false,
+                readOnly = true
             )
             OutlinedTextField(
                 value = unitsText,
@@ -232,7 +233,8 @@ fun LancamentoScreen(
                 onValueChange = { freightText = it },
                 label = { Text("Frete") },
                 modifier = Modifier.weight(1f),
-                enabled = canWrite
+                enabled = false,
+                readOnly = true
             )
             OutlinedTextField(
                 value = firstMarginPercentText,
@@ -284,7 +286,7 @@ fun LancamentoScreen(
                     val m1Label = (parsedFirstMargin * 100.0).toInt()
                     val m2Label = (selectedSecondMargin * 100.0).toInt()
                     Text("Pré-visualização ($m1Label% / $m2Label%)", style = MaterialTheme.typography.titleMedium)
-                    Text("D.T: ${PricingConstants.formatKz(calc.totalValue)} Kz")
+                    Text("D.T: ${PricingConstants.formatKz(calc.dtAmount)} Kz")
                     Text("P.V.G: ${PricingConstants.formatKz(calc.pvg)} Kz")
                     Text("P.V.R: ${PricingConstants.formatKz(calc.pvr)} Kz")
                 }

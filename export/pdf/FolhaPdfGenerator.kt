@@ -123,13 +123,15 @@ object FolhaPdfGenerator {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        // 12 colunas somando 802pt (842 - 2*20)
+        // 13 colunas somando 802pt (842 - 2*20)
         val colWidths = floatArrayOf(
-            58f, 136f, 34f, 32f, 36f, 72f, 68f, 72f, 44f, 72f, 74f, 64f
+            58f, 132f, 34f, 32f, 36f, 68f, 68f, 68f, 68f, 44f, 68f, 72f, 54f
         )
         val colHeaders = listOf(
-            "FACTURA", "MERCADORIAS", "QTD", "KGS", "UNID", "P. COMPRA",
-            "ENCARGOS", "P.C.A", "MARGEM", "V. MARGEM", "P.V.G", "P.V.R"
+            "FACTURA", "MERCADORIAS", "QTD", "KGS", "UNID", "PREÇO DE COMPRA",
+            "D.T ${formatPct(payload.lines.firstOrNull()?.dtRate?.times(100.0) ?: 20.0)}",
+            "GERAIS", "P.C.A", "MARGEM ${formatPct(payload.lines.firstOrNull()?.marginRate?.times(100.0) ?: 20.0)}",
+            "VALOR", "P.V.G", "P.V.R"
         )
 
         try {
@@ -174,10 +176,11 @@ object FolhaPdfGenerator {
                         line.invoiceNumber.ifBlank { "-" },
                         line.description,
                         formatQty(line.quantity),
-                        "",
+                        formatWeight(line.weightKg),
                         line.units.toString(),
                         formatNum(calc.purchaseTotal),
-                        formatNum(PricingEngine.chargesForLine(line)),
+                        formatNum(calc.dtAmount),
+                        formatNum(line.freight),
                         formatNum(calc.generalCosts),
                         formatPct(line.marginRate * 100.0),
                         formatNum(calc.marginAmount),
@@ -208,7 +211,9 @@ object FolhaPdfGenerator {
 
                 if (pageIndex == pages.lastIndex) {
                     val sumCompra = calculatedLines.sumOf { it.purchaseTotal }
-                    val sumEncargos = calculatedLines.sumOf { PricingEngine.chargesForLine(it.line) }
+                    val sumDt = calculatedLines.sumOf { it.dtAmount }
+                    val sumGerais = calculatedLines.sumOf { it.line.freight }
+                    val sumPca = calculatedLines.sumOf { it.generalCosts }
                     val sumLucros = calculatedLines.sumOf { it.marginAmount }
                     val sumPvg = calculatedLines.sumOf { it.totalValue }
 
@@ -217,8 +222,8 @@ object FolhaPdfGenerator {
                     canvas.drawRect(totalRect, borderPaint)
                     val totalText =
                         "TOTAIS | Compra: ${formatNum(sumCompra)} | " +
-                            "Encargos: ${formatNum(sumEncargos)} | " +
-                            "" +
+                            "D.T: ${formatNum(sumDt)} | Gerais: ${formatNum(sumGerais)} | " +
+                            "P.C.A: ${formatNum(sumPca)} | Margem: ${formatNum(sumLucros)} | " +
                             "P.V.G Total: ${formatNum(sumPvg)} Kz"
                     drawCellText(canvas, totalText, totalRect, boldTextPaint, alignRight = true)
                 }
@@ -342,6 +347,9 @@ object FolhaPdfGenerator {
         if (value % 1.0 == 0.0) "${value.toLong()}%" else String.format(Locale("pt", "PT"), "%.1f%%", value)
 
     private fun formatQty(value: Double): String =
+        if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale("pt", "PT"), "%.2f", value)
+
+    private fun formatWeight(value: Double): String =
         if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale("pt", "PT"), "%.2f", value)
 }
 

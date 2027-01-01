@@ -54,7 +54,6 @@ object PricingEngine {
         val compra = money(
             bd(line.purchasePrice)
                 .multiply(bd(line.exchangeRate), mc)
-                .multiply(bd(line.quantity), mc)
         )
         val dtAmount = money(compra.multiply(bd(line.dtRate), mc))
         val freight = bd(line.freight)
@@ -90,14 +89,12 @@ object PricingEngine {
         val calculated = lines.map(::calculateLine)
         var totalCompra = BigDecimal.ZERO
         var totalDt = BigDecimal.ZERO
-        var totalCharges = BigDecimal.ZERO
         var totalMargin = BigDecimal.ZERO
         var totalPvg = BigDecimal.ZERO
 
         for (c in calculated) {
             totalCompra = totalCompra.add(bd(c.purchaseTotal), mc)
             totalDt = totalDt.add(bd(c.dtAmount), mc)
-            totalCharges = totalCharges.add(bd(c.line.freight).add(bd(c.dtAmount), mc), mc)
             totalMargin = totalMargin.add(bd(c.marginAmount), mc)
             totalPvg = totalPvg.add(bd(c.totalValue), mc)
         }
@@ -106,7 +103,11 @@ object PricingEngine {
             itemCount = calculated.size,
             totalPurchase = money(totalCompra).toDouble(),
             totalDt = money(totalDt).toDouble(),
-            totalGeneralCosts = money(totalCharges).toDouble(),
+            totalGeneralCosts = money(
+                calculated.fold(BigDecimal.ZERO) { total, c ->
+                    total.add(bd(c.generalCosts), mc)
+                }
+            ).toDouble(),
             totalMargin = money(totalMargin).toDouble(),
             totalPvg = money(totalPvg).toDouble()
         )
